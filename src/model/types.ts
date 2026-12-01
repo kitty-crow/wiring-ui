@@ -16,7 +16,8 @@ export interface SymbolInstance extends Point { id: string; kind: SymbolKind; sc
 export interface Background { data: string; opacity: number; x: number; y: number; width: number; height: number }
 export type CellEdge = 'top'|'right'|'bottom'|'left';
 export interface TableCell {text:string;fill:string;color:string;bold:boolean;borders:Record<CellEdge,boolean>}
-export interface DrawingTable extends Point {id:string;rows:number[];columns:number[];cells:TableCell[][];fontSize:number;lineColor:string;lineWidth:number}
+export interface CellMerge {row:number;column:number;rowSpan:number;columnSpan:number}
+export interface DrawingTable extends Point {id:string;rows:number[];columns:number[];cells:TableCell[][];fontSize:number;lineColor:string;lineWidth:number;merges?:CellMerge[]}
 export interface ObjectGroup { id:string; ids:string[] }
 export interface Project { version: 1; name: string; width: number; height: number; components: Component[]; anchors: FreeAnchor[]; wires: Wire[]; annotations: Annotation[]; shapes: Shape[]; symbols: SymbolInstance[]; background: Background | null; groups?: ObjectGroup[]; tables?: DrawingTable[] }
 export type Selection = { kind: 'component' | 'wire' | 'annotation' | 'shape' | 'waypoint' | 'anchor' | 'symbol' | 'table' | 'all' | 'multi'; id: string; index?: number; ids?: string[] } | null;

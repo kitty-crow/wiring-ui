@@ -1,4 +1,5 @@
 import {createId,type Point,type DrawingTable,type TableCell,type CellEdge} from '../model/types';
+import {mergeOwners,spanAt,rawBorder,shiftMerges,sameOwner} from './TableMerges';
 export const MAX_TABLE_AXIS=100;
 export const MIN_CELL_SIZE=16;
 const MAX_SIZE=100000;
@@ -24,10 +25,12 @@ export function resizeTable(table:DrawingTable,width:number,height:number):void 
 }
 export function cellPosition(table:DrawingTable,index:number):{row:number;column:number} {
   const safe=Math.min(table.rows.length*table.columns.length-1,Math.max(0,Math.floor(index)||0));
-  return {row:Math.floor(safe/table.columns.length),column:safe%table.columns.length};
+  const span=spanAt(table,Math.floor(safe/table.columns.length),safe%table.columns.length);
+  return {row:span.row,column:span.column};
 }
 export function cellRect(table:DrawingTable,row:number,column:number):{x:number;y:number;width:number;height:number} {
-  return {x:table.x+sum(table.columns.slice(0,column)),y:table.y+sum(table.rows.slice(0,row)),width:table.columns[column]??0,height:table.rows[row]??0};
+  const span=spanAt(table,row,column);
+  return {x:table.x+sum(table.columns.slice(0,span.column)),y:table.y+sum(table.rows.slice(0,span.row)),width:sum(table.columns.slice(span.column,span.column+span.columnSpan)),height:sum(table.rows.slice(span.row,span.row+span.rowSpan))};
 }
 function axisIndex(values:number[],offset:number):number {
   if(offset<0||offset>sum(values))return -1;
@@ -37,15 +40,36 @@ function axisIndex(values:number[],offset:number):number {
 }
 export function cellAt(table:DrawingTable,point:Point):number|null {
   const row=axisIndex(table.rows,point.y-table.y),column=axisIndex(table.columns,point.x-table.x);
-  return row<0||column<0?null:row*table.columns.length+column;
+  if(row<0||column<0)return null;
+  const owner=spanAt(table,row,column);
+  return owner.row*table.columns.length+owner.column;
+}
+export type TableDivider={row:number;column:number;edge:'right'|'bottom';visible:boolean};
+/** Find an individual internal grid segment, not an entire row or column. */
+export function dividerAt(table:DrawingTable,point:Point,tolerance:number):TableDivider|null {
+  const x=point.x-table.x,y=point.y-table.y;
+  const row=axisIndex(table.rows,y),column=axisIndex(table.columns,x);
+  if(row<0||column<0)return null;
+  const owners=mergeOwners(table),c=table.columns.length;
+  const candidates: Array<TableDivider&{distance:number}>=[];
+  const right=sum(table.columns.slice(0,column+1)),bottom=sum(table.rows.slice(0,row+1));
+  for(const [r,k,edge,distance] of [[row,column,'right',Math.abs(x-right)],[row,column-1,'right',Math.abs(x-right+(table.columns[column]??0))],[row,column,'bottom',Math.abs(y-bottom)],[row-1,column,'bottom',Math.abs(y-bottom+(table.rows[row]??0))]] as const){
+    const cell=table.cells[r]?.[k];
+    const nr=r+(edge==='bottom'?1:0),nc=k+(edge==='right'?1:0);
+    if(!cell||nr>=table.rows.length||nc>=c||distance>tolerance||sameOwner(owners,c,r,k,nr,nc))continue;
+    candidates.push({row:r,column:k,edge,visible:cell.borders[edge],distance});
+  }
+  return candidates.sort((a,b)=>a.distance-b.distance)[0]??null;
 }
 export function setCellBorder(table:DrawingTable,row:number,column:number,edge:CellEdge,visible:boolean):void {
-  const cell=table.cells[row]?.[column];if(!cell)return;
-  cell.borders[edge]=visible;
-  const offsets:Record<CellEdge,[number,number,CellEdge]>={top:[-1,0,'bottom'],right:[0,1,'left'],bottom:[1,0,'top'],left:[0,-1,'right']};
-  const [dy,dx,other]=offsets[edge];
-  const neighbour=table.cells[row+dy]?.[column+dx];
-  if(neighbour)neighbour.borders[other]=visible;
+  const span=spanAt(table,row,column);
+  const horizontal=edge==='top'||edge==='bottom';
+  const count=horizontal?span.columnSpan:span.rowSpan;
+  for(let i=0;i<count;i++){
+    const r=span.row+(horizontal?(edge==='bottom'?span.rowSpan-1:0):i);
+    const c=span.column+(horizontal?i:(edge==='right'?span.columnSpan-1:0));
+    rawBorder(table,r,c,edge,visible);
+  }
 }
 function normaliseBorders(table:DrawingTable):void {
   for(const [r,row] of table.cells.entries())for(const [c,cell] of row.entries()){
@@ -58,6 +82,7 @@ export function changeAxis(table:DrawingTable,axis:'row'|'column',index:number,i
   const sizes=axis==='row'?table.rows:table.columns;
   if(insert&&sizes.length>=MAX_TABLE_AXIS||!insert&&sizes.length<=1)return false;
   const at=Math.max(0,Math.min(sizes.length-(insert?0:1),Math.floor(index)));
+  shiftMerges(table,axis,at,insert);
   if(axis==='row')changeRow(table,at,insert);else changeColumn(table,at,insert);
   const size=tableSize(table);resizeTable(table,size.width,size.height);
   normaliseBorders(table);return true;
@@ -79,10 +104,25 @@ export function resizeGrid(table:DrawingTable,rows:number,columns:number):void {
 }
 export function autoFitTable(table:DrawingTable,measure:(text:string,bold:boolean)=>number):void {
   const widths=table.columns.map(()=>MIN_CELL_SIZE),heights=table.rows.map(()=>MIN_CELL_SIZE);
+  const owners=mergeOwners(table);
   for(const [r,row] of table.cells.entries())for(const [c,cell] of row.entries()){
+    if(owners.has(r*table.columns.length+c))continue;
     const lines=cell.text.split('\n');
     widths[c]=lines.reduce((max,line)=>Math.max(max,measure(line,cell.bold)+12),widths[c]??MIN_CELL_SIZE);
     heights[r]=Math.max(heights[r]??MIN_CELL_SIZE,lines.length*table.fontSize*1.35+12);
   }
+  for(const span of table.merges??[]){
+    const cell=table.cells[span.row]?.[span.column];
+    if(!cell)continue;
+    const lines=cell.text.split('\n');
+    const required=lines.reduce((max,line)=>Math.max(max,measure(line,cell.bold)+12),MIN_CELL_SIZE);
+    growSpan(widths,span.column,span.columnSpan,required);
+    growSpan(heights,span.row,span.rowSpan,lines.length*table.fontSize*1.35+12);
+  }
   table.columns=scaleAxis(widths,sum(widths));table.rows=scaleAxis(heights,sum(heights));
+}
+
+function growSpan(values:number[],start:number,count:number,required:number):void {
+  const extra=Math.max(0,required-sum(values.slice(start,start+count)))/count;
+  for(let i=start;i<start+count;i++)values[i]=(values[i]??MIN_CELL_SIZE)+extra;
 }

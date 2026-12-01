@@ -20,7 +20,23 @@ const shape=(value:unknown):boolean=>object(value)&&str(value.id,120)&&shapeKind
 const symbol=(value:unknown):boolean=>object(value)&&str(value.id,120)&&symbolKind(value.kind)&&num(value.x)&&num(value.y)&&num(value.scale)&&num(value.rotation)&&str(value.color,120)&&str(value.label,400)&&(value.value===undefined||str(value.value,400))&&(value.terminals===undefined||(Array.isArray(value.terminals)&&all(value.terminals,v=>str(v,120))&&value.terminals.length===SymbolGeometry.count(value.kind as SymbolKind)));
 const cell=(value:unknown):boolean=>object(value)&&str(value.text,20000)&&str(value.fill,120)&&str(value.color,120)&&typeof value.bold==='boolean'&&object(value.borders)&&['top','right','bottom','left'].every(edge=>typeof (value.borders as Record<string,unknown>)[edge]==='boolean');
 const axis=(value:unknown):value is number[]=>Array.isArray(value)&&value.length>=1&&value.length<=100&&value.every(v=>num(v)&&v>=16)&&value.reduce((s:number,v:number)=>s+v,0)<=100000.001;
-const table=(value:unknown):boolean=>object(value)&&str(value.id,120)&&num(value.x)&&num(value.y)&&axis(value.rows)&&axis(value.columns)&&Array.isArray(value.cells)&&value.cells.length===value.rows.length&&value.cells.every(row=>Array.isArray(row)&&row.length===(value.columns as number[]).length&&row.every(cell))&&num(value.fontSize)&&value.fontSize>=4&&value.fontSize<=200&&str(value.lineColor,120)&&num(value.lineWidth)&&value.lineWidth>=0&&value.lineWidth<=20;
+const merges=(value:unknown,rows:number,columns:number):boolean=>{
+  if(value===undefined)return true;
+  if(!Array.isArray(value)||value.length>rows*columns)return false;
+  const occupied=new Set<number>();
+  for(const merge of value){
+    if(!object(merge)||!num(merge.row)||!num(merge.column)||!num(merge.rowSpan)||!num(merge.columnSpan))return false;
+    const {row,column,rowSpan,columnSpan}=merge;
+    if(![row,column,rowSpan,columnSpan].every(Number.isInteger)||row<0||column<0||rowSpan<1||columnSpan<1||rowSpan*columnSpan<2||row+rowSpan>rows||column+columnSpan>columns)return false;
+    for(let r=row;r<row+rowSpan;r++)for(let c=column;c<column+columnSpan;c++){
+      const id=r*columns+c;
+      if(occupied.has(id))return false;
+      occupied.add(id);
+    }
+  }
+  return true;
+};
+const table=(value:unknown):boolean=>object(value)&&str(value.id,120)&&num(value.x)&&num(value.y)&&axis(value.rows)&&axis(value.columns)&&merges(value.merges,value.rows.length,value.columns.length)&&Array.isArray(value.cells)&&value.cells.length===value.rows.length&&value.cells.every(row=>Array.isArray(row)&&row.length===(value.columns as number[]).length&&row.every(cell))&&num(value.fontSize)&&value.fontSize>=4&&value.fontSize<=200&&str(value.lineColor,120)&&num(value.lineWidth)&&value.lineWidth>=0&&value.lineWidth<=20;
 const background=(value:unknown):boolean=>value===null||(object(value)&&str(value.data,30_000_000)&&value.data.startsWith('data:image/')&&num(value.opacity)&&num(value.x)&&num(value.y)&&num(value.width)&&num(value.height));
 
 /** Schema gate for both projects and downloaded HTML. Reject malformed and remote assets. */
