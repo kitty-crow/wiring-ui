@@ -12,6 +12,7 @@ export class CanvasRenderer {
   public offset: Point = { x: 25, y: 25 };
   public dark = false;
   public grid = true;
+  public editingAnnotationId:string|null=null;
   public marquee: {start:Point; end:Point}|null=null;
   private frameRequested = false;
   private background: HTMLImageElement | null = null;
@@ -85,6 +86,7 @@ export class CanvasRenderer {
       ctx.restore();
     }
     for (const note of this.model.project.annotations) {
+      if(note.id===this.editingAnnotationId)continue;
       ctx.fillStyle = note.color; ctx.font = (note.bold ? 'bold ' : '') + note.size + 'px ' + note.font;
       note.text.split('\n').forEach((line,index) => ctx.fillText(line,note.x,note.y + index * note.size * 1.35));
       if (this.model.selection?.id === note.id) { ctx.strokeStyle = '#2563eb';ctx.strokeRect(note.x-4,note.y-note.size,note.text.length*note.size*0.6+8,note.size+8); }

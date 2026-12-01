@@ -12,6 +12,7 @@ export function ShortcutHelpView() {
     ['Rotate / Mirror','Ctrl/Cmd+R clockwise 90°, Ctrl/Cmd+Shift+R counter-clockwise 90°; Ctrl/Cmd+E left-right, Ctrl/Cmd+Shift+E up-down (hovered component or selected group)'],
     ['Marquee selection','Select tool: drag from empty canvas to select multiple components; Shift-click extends selection'],
     ['Shapes / Grid / Fit','R Rectangle, E Ellipse, A Triangle, L Line, P Polygon, Q Polyline, G Grid, F Fit'],
+    ['Text annotations','T then click and type; double-click text to edit. Enter saves, Shift+Enter adds a line, Esc cancels'],
     ['Constrain shapes','Hold Shift while dragging a rectangle, ellipse or triangle to draw a square, circle or equilateral triangle'],
     ['Context menu','Right-click a cable, bend, terminal or block; Shift+F10'],
     ['Shortcut macro','Ctrl/Cmd+Alt+R record/stop, Ctrl/Cmd+Alt+P replay'],

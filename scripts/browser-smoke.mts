@@ -164,6 +164,49 @@ try {
       throw Error('Shift constraint failed for '+kind);
   }
   console.log('Cable outlines and Shift-constrained shape drawing confirmed');
+  // New annotations are typed immediately, existing text reopens by double-click.
+  const textPosition={x:380,y:150};
+  const editor=page.locator('#annotation-editor');
+  await page.getByRole('button',{name:'Text',exact:true}).click();
+  await canvas.click({position:textPosition});
+  await editor.waitFor({state:'visible'});
+  if(await editor.inputValue()!=='')throw Error('New annotation is not blank');
+  await editor.fill('First line');
+  await editor.press('Shift+Enter');
+  await editor.pressSequentially('Second line');
+  await editor.press('Enter');
+  await editor.waitFor({state:'hidden'});
+  const saveNotes=async():Promise<Array<{id:string;text:string}>>=>{
+    const download=page.waitForEvent('download');
+    await page.keyboard.press('Control+s');
+    const path=await (await download).path();
+    if(!path)throw Error('Annotation export failed');
+    return (JSON.parse(await readFile(path,'utf8')) as {annotations:Array<{id:string;text:string}>}).annotations;
+  };
+  let notes=await saveNotes();
+  if(notes.length!==1||notes[0]?.text!=='First line\nSecond line')throw Error('New annotation did not persist');
+  const noteId=notes[0].id;
+  await canvas.dblclick({position:textPosition});
+  await editor.waitFor({state:'visible'});
+  if(await editor.inputValue()!=='First line\nSecond line')throw Error('Double-click did not open existing annotation');
+  await editor.fill('Edited annotation');
+  await editor.press('Enter');
+  notes=await saveNotes();
+  if(notes.length!==1||notes[0]?.id!==noteId||notes[0]?.text!=='Edited annotation')throw Error('Double-click created or lost annotation');
+  await canvas.dblclick({position:textPosition});
+  await editor.fill('Discard this');
+  await editor.press('Escape');
+  notes=await saveNotes();
+  if(notes[0]?.text!=='Edited annotation')throw Error('Escape changed the original annotation');
+  await page.keyboard.press('Control+z');
+  notes=await saveNotes();
+  if(notes[0]?.text!=='First line\nSecond line')throw Error('Undo did not restore previous annotation text');
+  await page.getByRole('button',{name:'Text',exact:true}).click();
+  await canvas.click({position:{x:490,y:150}});
+  await editor.press('Escape');
+  notes=await saveNotes();
+  if(notes.length!==1)throw Error('Cancelled placement created an annotation');
+  console.log('Direct annotation creation, multiline input, double-click edit, cancel and undo confirmed');
   if (errors.length > 0) throw new Error('Browser runtime errors:\n' + errors.join('\n'));
   console.log('Production HTML browser boot and editing smoke passed.');
 } finally {

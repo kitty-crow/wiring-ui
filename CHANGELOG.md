@@ -4,6 +4,11 @@ This project follows [Semantic Versioning](https://semver.org/) for application 
 Prior to 1.0.0 the editor remains a **beta**: the wire/project format is currently
 schema version 1, which is independent of the application version.
 
+## 0.7.1 (2026-12-01)
+
+- Direct canvas annotation editing: click and type, double-click to edit, multiline input, cancellation and undo.
+- No placeholder annotations on cancelled or empty placement.
+
 ## 0.7.0 (2026-12-01)
 
 - Optional cable outlines with independent colour and per-side thickness, including insulated crossovers.

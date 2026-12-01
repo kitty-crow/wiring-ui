@@ -9,6 +9,13 @@ export type Hit = { kind: 'pin' | 'component' | 'wire' | 'waypoint' | 'anchor' |
 export class HitTester {
   private readonly router: WireRouter;
   public constructor(private readonly model: ProjectModel) {this.router=new WireRouter(model);}
+  public annotationAt(point:Point):Hit|null {
+    for (const note of [...this.model.project.annotations].reverse()) {
+      const lines=note.text.split('\n');const max=Math.max(...lines.map(line=>line.length));
+      if (point.x>=note.x-5 && point.x<=note.x+max*note.size*.75 && point.y>=note.y-note.size && point.y<=note.y+lines.length*note.size*1.4) return {kind:'annotation',id:note.id};
+    }
+    return null;
+  }
   public at(point: Point, radius=11, excludedAnchor?: string): Hit | null {
     for (const component of [...this.model.project.components].reverse()) {
       for (const pin of component.pins) {
@@ -37,10 +44,8 @@ export class HitTester {
     for (const symbol of [...this.model.project.symbols].reverse()) {
       if (pointDistance(symbol,point)<38*symbol.scale) return {kind:'symbol',id:symbol.id};
     }
-    for (const note of [...this.model.project.annotations].reverse()) {
-      const lines=note.text.split('\n');const max=Math.max(...lines.map(line=>line.length));
-      if (point.x>=note.x-5 && point.x<=note.x+max*note.size*.75 && point.y>=note.y-note.size && point.y<=note.y+lines.length*note.size*1.4) return {kind:'annotation',id:note.id};
-    }
+    const note=this.annotationAt(point);
+    if(note)return note;
     for (const shape of [...this.model.project.shapes].reverse()) {
       const minX=Math.min(shape.x,shape.x+shape.width);const maxX=Math.max(shape.x,shape.x+shape.width);
       const minY=Math.min(shape.y,shape.y+shape.height);const maxY=Math.max(shape.y,shape.y+shape.height);

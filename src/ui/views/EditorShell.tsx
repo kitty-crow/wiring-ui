@@ -33,7 +33,7 @@ export function EditorShell({version = 'dev'}:{version?:string} = {}) {
           ['wire','Cable','Draw a cable (W)'],
           ['junction','Junction','Create a junction (J)'],
           ['component','Block','Place a component (B)'],
-          ['text','Text','Place text (T)'],
+          ['text','Text','Click to type text (T); double-click existing text to edit'],
           ['rectangle','Rectangle','Draw a rectangle (R); hold Shift for a square'],
           ['ellipse','Ellipse','Draw an ellipse (E); hold Shift for a circle'],
           ['triangle','Triangle','Draw a triangle (A); hold Shift for equal sides'],
@@ -70,6 +70,7 @@ export function EditorShell({version = 'dev'}:{version?:string} = {}) {
         <section id="workspace" aria-label="Schematic canvas">
           <canvas id="grid-canvas" aria-hidden="true" />
           <canvas id="editor-canvas" tabIndex={0} aria-label="Interactive schematic drawing surface" />
+          <textarea id="annotation-editor" aria-label="Edit annotation" hidden maxLength={20000} spellCheck={false} />
           <button id="hover-add-pin" className="hover-add" hidden>+ Terminal</button>
         </section>
         <button id="inspector-edge" className="inspector-edge" type="button"

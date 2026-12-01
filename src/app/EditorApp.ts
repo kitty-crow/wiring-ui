@@ -19,6 +19,7 @@ import { ContextMenuController } from '../ui/ContextMenuController';
 import { ShortcutHelp } from '../ui/ShortcutHelp';
 import { CharacterPalette } from '../ui/CharacterPalette';
 import { InspectorDock } from '../ui/InspectorDock';
+import { AnnotationEditor } from '../ui/AnnotationEditor';
 
 const byId = <T extends HTMLElement>(id:string):T => {
   const result=document.getElementById(id);
@@ -36,6 +37,7 @@ export class EditorApp {
   private readonly renderer: CanvasRenderer;
   private readonly pointer: PointerController;
   private readonly inspector: Inspector;
+  private readonly annotationEditor:AnnotationEditor;
   private readonly commands: EditorCommands;
   private readonly menu: ContextMenuController;
   private readonly help = new ShortcutHelp();
@@ -58,7 +60,12 @@ export class EditorApp {
     const canvas=byId<HTMLCanvasElement>('editor-canvas');
     this.renderer=new CanvasRenderer(canvas,byId<HTMLCanvasElement>('grid-canvas'),this.model);
     this.renderer.dark=this.settings.theme==='dark';this.renderer.grid=this.settings.grid;
-    this.pointer=new PointerController(canvas,this.model,this.renderer,()=>this.commit());
+    this.annotationEditor=new AnnotationEditor(byId<HTMLTextAreaElement>('annotation-editor'),canvas,this.model,this.renderer,()=>{
+      this.inspectorSelection='';this.commit();
+    });
+    this.pointer=new PointerController(canvas,this.model,this.renderer,()=>this.commit(),(point,id)=>{
+      this.selectTool('select');this.annotationEditor.open(point,id);
+    });
     this.pointer.snap=this.settings.snap;
     this.inspector=new Inspector(byId('inspector'),this.model,()=>this.commit());
     new InspectorDock(byId('editor-main'),this.settings.inspectorPinned,pinned=>{

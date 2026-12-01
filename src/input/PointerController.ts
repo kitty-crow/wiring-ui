@@ -23,7 +23,7 @@ export class PointerController {
   private readonly placement:SymbolPlacement;
   private drag: Drag | null = null;
   private pending: string | null = null;
-  public constructor(private readonly canvas: HTMLCanvasElement, private readonly model: ProjectModel, private readonly renderer: CanvasRenderer, private readonly commit: () => void) {
+  public constructor(private readonly canvas: HTMLCanvasElement, private readonly model: ProjectModel, private readonly renderer: CanvasRenderer, private readonly commit: () => void, private readonly editAnnotation:(point:Point,id?:string)=>void) {
     this.tester=new HitTester(model);this.router=new WireRouter(model);
     this.paths=new PathDrawing(model,commit);
     this.placement=new SymbolPlacement(model);
@@ -47,14 +47,19 @@ export class PointerController {
     if (event.button!==0 && event.button!==1) return;
     if (event.button===0) this.canvas.focus();
     const {screen,world}=this.pos(event);
-    const hit=this.tester.at(world,11/this.renderer.zoom);
+    const hit=(this.tool==='select'?this.tester.annotationAt(world):null)??this.tester.at(world,11/this.renderer.zoom);
     this.drag={hit,start:world,prior:world,screen,moved:false,originalRoute:[],groupIds:[],marquee:false};
     this.canvas.setPointerCapture(event.pointerId);
     if (event.button===1||this.tool==='pan') return;
     if (this.tool==='wire') {this.wireClick(world,hit);this.drag=null;return;}
     if (this.tool==='junction') {this.joinAt(world,hit);this.drag=null;return;}
     if (this.tool==='component') {this.model.addComponent(this.grid(world));this.commit();this.drag=null;return;}
-    if (this.tool==='text') {this.model.project.annotations.push({id:createId(),text:'Annotation',...this.grid(world),size:16,font:'Arial',color:'#182638',bold:false});this.commit();this.drag=null;return;}
+    if (this.tool==='text') {
+      this.drag=null;
+      this.canvas.releasePointerCapture(event.pointerId);
+      this.editAnnotation(this.grid(world),this.tester.annotationAt(world)?.id);
+      return;
+    }
     if (this.tool==='symbol') {
       const count=this.model.project.symbols.filter(item=>item.kind===this.symbol).length+1;
       const item={id:createId(),kind:this.symbol,...this.grid(world),scale:1,rotation:0,color:this.renderer.dark?'#e1e9f2':'#162638',
@@ -250,7 +255,10 @@ export class PointerController {
   }
   private doubleClick(event:MouseEvent):void {
     if (this.paths.isDrawing){this.paths.finish();return;}
-    const world=this.pos(event).world;const hit=this.tester.at(world,12/this.renderer.zoom);
+    const world=this.pos(event).world;
+    const note=this.tool==='select'?this.tester.annotationAt(world):null;
+    if(note){this.editAnnotation(world,note.id);return;}
+    const hit=this.tester.at(world,12/this.renderer.zoom);
     if (hit?.kind!=='segment') return;
     const wire=this.model.project.wires.find(item=>item.id===hit.id);
     if (!wire) return;
