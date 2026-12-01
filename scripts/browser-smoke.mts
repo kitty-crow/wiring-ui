@@ -68,14 +68,23 @@ try {
     input.dispatchEvent(new Event('input',{bubbles:true}));
   });
   await page.getByRole('button', { name: 'Apply colour' }).click();
+  await page.locator('#inspector input[data-key="borderColor"]').evaluate((input:HTMLInputElement)=>{
+    input.value='#111111';input.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  await page.locator('#inspector input[data-key="borderWidth"]').evaluate((input:HTMLInputElement)=>{
+    input.value='1.5';input.dispatchEvent(new Event('change',{bubbles:true}));
+  });
   const firstSave = page.waitForEvent('download');
   await page.keyboard.press('Control+s');
   const saved = await firstSave;
   const path = await saved.path();
   if (!path) throw new Error('Save project did not create download');
-  const savedProject = JSON.parse(await readFile(path,'utf8')) as {wires:Array<{id:string;color:string;points:unknown[]}>};
+  const savedProject = JSON.parse(await readFile(path,'utf8')) as {wires:Array<{id:string;color:string;points:unknown[];borderColor?:string;borderWidth?:number}>};
   if (savedProject.wires.find(item=>item.id==='wire0')?.color !== '#ff22aa')
     throw new Error('Apply colour did not persist in downloaded project');
+  const outlined=savedProject.wires.find(item=>item.id==='wire0');
+  if(outlined?.borderColor!=='#111111'||outlined.borderWidth!==1.5)
+    throw Error('Cable border properties did not persist');
   await page.locator('#editor-canvas').click({ button:'right',position:screen });
   await page.getByRole('menuitem',{name:'Add bend here'}).click();
   const secondSave = page.waitForEvent('download');
@@ -129,6 +138,32 @@ try {
   const polygon=polygonProject.shapes.find(item=>item.kind==='polygon');
   if (polygon?.points?.length!==3)throw Error('Canvas polygon tool did not persist three distinct vertices');
   console.log('Interactive polygon drawing and export confirmed');
+  // Shift is toggled after pointerdown, before release; reverse drags exercise normalised bounds.
+  const box=await canvas.boundingBox();
+  if(!box)throw Error('Canvas bounds missing');
+  for(const [tool,dx,dy] of [['Rectangle',85,32],['Ellipse',-70,35],['Triangle',80,-40]] as const){
+    await page.getByRole('button',{name:tool,exact:true}).click();
+    await page.mouse.move(box.x+440,box.y+240);
+    await page.mouse.down();
+    await page.mouse.move(box.x+440+dx,box.y+240+dy,{steps:5});
+    await page.keyboard.down('Shift');
+    await page.mouse.up();
+    await page.keyboard.up('Shift');
+  }
+  const shapesDownload=page.waitForEvent('download');
+  await page.keyboard.press('Control+s');
+  const shapesPath=await (await shapesDownload).path();
+  if(!shapesPath)throw Error('Shape export failed');
+  const shapeProject=JSON.parse(await readFile(shapesPath,'utf8')) as {
+    shapes:Array<{kind:string;width:number;height:number}>
+  };
+  for(const kind of ['rectangle','ellipse','triangle']){
+    const shape=shapeProject.shapes.find(item=>item.kind===kind);
+    const ratio=kind==='triangle'?Math.sqrt(3)/2:1;
+    if(!shape||shape.width<=0||Math.abs(shape.height/shape.width-ratio)>1e-9)
+      throw Error('Shift constraint failed for '+kind);
+  }
+  console.log('Cable outlines and Shift-constrained shape drawing confirmed');
   if (errors.length > 0) throw new Error('Browser runtime errors:\n' + errors.join('\n'));
   console.log('Production HTML browser boot and editing smoke passed.');
 } finally {
