@@ -4,6 +4,12 @@ This project follows [Semantic Versioning](https://semver.org/) for application 
 Prior to 1.0.0 the editor remains a **beta**: the wire/project format is currently
 schema version 1, which is independent of the application version.
 
+## 0.7.0 (2026-12-01)
+
+- Optional cable outlines with independent colour and per-side thickness, including insulated crossovers.
+- Triangle drawing tool (A), and live Shift constraints for squares, circles and equilateral triangles.
+- Existing version-1 drawings retain their appearance when no border is specified.
+
 ## 0.6.0 — 2026-10-28
 
 **First consciously versioned beta baseline.** The original `0.1.0` package

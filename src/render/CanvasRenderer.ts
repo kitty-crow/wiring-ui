@@ -4,6 +4,7 @@ import { componentHeight, type Component, type Point, type Shape, type Wire } fr
 import { GpuGrid } from './GpuGrid';
 import { SymbolLibrary } from '../symbols/SymbolLibrary';
 import { CrossoverPainter } from './CrossoverPainter';
+import { strokeWire } from './WireStroke';
 import { ComponentGeometry } from '../geometry/ComponentGeometry';
 
 export class CanvasRenderer {
@@ -118,6 +119,12 @@ export class CanvasRenderer {
     ctx.beginPath();
     if (shape.kind === 'ellipse') ctx.ellipse(shape.x+shape.width/2,shape.y+shape.height/2,Math.abs(shape.width/2),Math.abs(shape.height/2),0,0,Math.PI*2);
     if (shape.kind === 'rectangle') ctx.rect(shape.x,shape.y,shape.width,shape.height);
+    if (shape.kind === 'triangle') {
+      ctx.moveTo(shape.x+shape.width/2,shape.y);
+      ctx.lineTo(shape.x+shape.width,shape.y+shape.height);
+      ctx.lineTo(shape.x,shape.y+shape.height);
+      ctx.closePath();
+    }
     if (shape.kind === 'line') { ctx.moveTo(shape.x,shape.y);ctx.lineTo(shape.x+shape.width,shape.y+shape.height); }
     if (shape.kind === 'polyline'||shape.kind === 'polygon') this.drawVertexPath(ctx,shape);
     if (shape.fill !== 'transparent' && shape.kind !== 'line' && shape.kind!=='polyline') ctx.fill();
@@ -141,7 +148,7 @@ export class CanvasRenderer {
     if(this.model.selection?.id===wire.id){ctx.shadowColor='#2563eb';ctx.shadowBlur=5;}
     ctx.beginPath();ctx.moveTo(path[0]?.x??0,path[0]?.y??0);
     for(const point of path.slice(1))ctx.lineTo(point.x,point.y);
-    ctx.stroke();ctx.shadowBlur=0;
+    strokeWire(ctx,wire);ctx.shadowBlur=0;
     if(this.model.selection?.id===wire.id)for(const node of wire.points){
       ctx.fillStyle='#fff';ctx.strokeStyle=wire.color;
       ctx.fillRect(node.x-5,node.y-5,10,10);ctx.strokeRect(node.x-5,node.y-5,10,10);

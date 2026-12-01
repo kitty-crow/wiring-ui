@@ -62,9 +62,11 @@ export class Inspector {
     const key=target.dataset.key;
     if (!key)return;
     const entity=this.entity(this.model.selection);
-    if (!entity || (!Object.prototype.hasOwnProperty.call(entity,key)&&!(key==='value'&&this.model.selection?.kind==='symbol')))return;
+    const optionalWireField=(key==='borderColor'||key==='borderWidth')&&Boolean(this.selectedWire());
+    if (!entity || (!Object.prototype.hasOwnProperty.call(entity,key)&&!(key==='value'&&this.model.selection?.kind==='symbol')&&!optionalWireField))return;
     let value:string|number|boolean=target.value;
     if (['width','height','size','stroke','x','y','scale','rotation','opacity'].includes(key))value=Number(target.value);
+    if (key==='borderWidth')value=Math.max(0,Math.min(100,Number(target.value)||0));
     if (key==='bold')value=value==='true';
     Object.assign(entity,{[key]:value});this.record();
   }

@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
  */
 export type ToolbarIconName =
   | 'select' | 'pan' | 'wire' | 'junction' | 'component' | 'text'
-  | 'rectangle' | 'ellipse' | 'line' | 'polyline' | 'polygon' | 'symbol'
+  | 'rectangle' | 'ellipse' | 'triangle' | 'line' | 'polyline' | 'polygon' | 'symbol'
   | 'pdf' | 'remove-template' | 'fit' | 'shortcuts'
   | 'new' | 'undo' | 'redo' | 'open' | 'json' | 'html' | 'png' | 'print';
 
@@ -18,6 +18,7 @@ const shapes: Record<ToolbarIconName, ReactNode> = {
   component: <><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M2 8h3m-3 5h3m-3 5h3m14-10h3m-3 5h3m-3 5h3"/></>,
   text: <path d="M4 6V4h16v2M12 4v16m-4 0h8"/>,
   rectangle: <rect x="4" y="6" width="16" height="12" rx="1"/>,
+  triangle: <polygon points="12,3 22,21 2,21"/>,
   ellipse: <ellipse cx="12" cy="12" rx="9" ry="6.5"/>,
   line: <><path d="M4 19 20 5"/><circle cx="4" cy="19" r="1.5"/><circle cx="20" cy="5" r="1.5"/></>,
   polyline: <><polyline points="3,18 8,7 14,15 21,5"/><circle cx="3" cy="18" r="1.3"/><circle cx="8" cy="7" r="1.3"/><circle cx="14" cy="15" r="1.3"/><circle cx="21" cy="5" r="1.3"/></>,

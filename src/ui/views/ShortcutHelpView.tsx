@@ -11,7 +11,8 @@ export function ShortcutHelpView() {
     ['Drawing tools','V Select, H Pan, W Cable, B Block, J Junction, T Text, S Symbol'],
     ['Rotate / Mirror','Ctrl/Cmd+R clockwise 90°, Ctrl/Cmd+Shift+R counter-clockwise 90°; Ctrl/Cmd+E left-right, Ctrl/Cmd+Shift+E up-down (hovered component or selected group)'],
     ['Marquee selection','Select tool: drag from empty canvas to select multiple components; Shift-click extends selection'],
-    ['Shapes / Grid / Fit','R Rectangle, E Ellipse, L Line, P Polygon, Q Polyline, G Grid, F Fit'],
+    ['Shapes / Grid / Fit','R Rectangle, E Ellipse, A Triangle, L Line, P Polygon, Q Polyline, G Grid, F Fit'],
+    ['Constrain shapes','Hold Shift while dragging a rectangle, ellipse or triangle to draw a square, circle or equilateral triangle'],
     ['Context menu','Right-click a cable, bend, terminal or block; Shift+F10'],
     ['Shortcut macro','Ctrl/Cmd+Alt+R record/stop, Ctrl/Cmd+Alt+P replay'],
     ['Help','?']

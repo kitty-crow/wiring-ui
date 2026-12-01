@@ -1,6 +1,6 @@
 import { WireRouter } from '../geometry/WireRouter';
 import { HitTester, type Hit } from './HitTester';
-import { createId, type Point, type Wire, type SymbolKind, type ShapeKind } from '../model/types';
+import { createId, type Point, type Wire, type SymbolKind } from '../model/types';
 import { ProjectModel } from '../model/ProjectModel';
 import { CanvasRenderer } from '../render/CanvasRenderer';
 import { PathDrawing } from './PathDrawing';
@@ -8,8 +8,9 @@ import { ComponentGeometry } from '../geometry/ComponentGeometry';
 import { SymbolLibrary } from '../symbols/SymbolLibrary';
 import { SymbolGeometry } from '../symbols/SymbolGeometry';
 import { SymbolPlacement } from './SymbolPlacement';
-export type Tool = 'select' | 'pan' | 'wire' | 'component' | 'text' | 'rectangle' | 'ellipse' | 'line' | 'polyline' | 'polygon' | 'symbol' | 'junction';
-type Drag = { hit: Hit | null; start: Point; prior: Point; screen: Point; moved: boolean; originalRoute: Point[]; groupIds: string[]; marquee: boolean };
+import { shapeBounds, type DragShapeKind } from '../geometry/ShapeDrawingGeometry';
+export type Tool = 'select' | 'pan' | 'wire' | 'component' | 'text' | 'rectangle' | 'ellipse' | 'triangle' | 'line' | 'polyline' | 'polygon' | 'symbol' | 'junction';
+type Drag = { hit: Hit | null; start: Point; prior: Point; screen: Point; moved: boolean; originalRoute: Point[]; groupIds: string[]; marquee: boolean; drawing?: DragShapeKind };
 
 /** Pointer input: moving components never modifies endpoint IDs; wire routes follow them. */
 export class PointerController {
@@ -32,8 +33,11 @@ export class PointerController {
     canvas.addEventListener('pointercancel',()=>this.cancel());
     canvas.addEventListener('dblclick',event=>this.doubleClick(event));
     canvas.addEventListener('wheel',event=>this.wheel(event),{passive:false});
+    window.addEventListener('keydown',event=>this.updateConstraint(event));
+    window.addEventListener('keyup',event=>this.updateConstraint(event));
+    window.addEventListener('blur',()=>this.discardShape());
   }
-  public setTool(next: Tool): void {this.paths.finish();this.tool=next;this.pending=null;this.renderer.invalidate();}
+  public setTool(next: Tool): void {this.discardShape();this.paths.finish();this.tool=next;this.pending=null;this.renderer.invalidate();}
   private pos(event: PointerEvent | MouseEvent | WheelEvent): { screen: Point; world: Point } {
     const rect=this.canvas.getBoundingClientRect();const screen={x:event.clientX-rect.left,y:event.clientY-rect.top};
     return {screen,world:this.renderer.toWorld(screen.x,screen.y)};
@@ -63,7 +67,7 @@ export class PointerController {
     if (this.tool==='polyline'||this.tool==='polygon') {
       this.paths.vertex(this.tool,this.grid(world));this.drag=null;return;
     }
-    if (this.tool==='rectangle'||this.tool==='ellipse'||this.tool==='line') {this.startShape(world,this.tool);return;}
+    if (this.tool==='rectangle'||this.tool==='ellipse'||this.tool==='triangle'||this.tool==='line') {this.startShape(world,this.tool);return;}
     const wire=hit?.kind==='segment'?this.model.project.wires.find(item=>item.id===hit.id):undefined;
     if (wire&&this.drag)this.drag.originalRoute=this.router.path(wire);
     this.beginSelection(hit,event.shiftKey,world);
@@ -89,11 +93,30 @@ export class PointerController {
     }
     this.model.changed();
   }
-  private startShape(point:Point, kind:ShapeKind): void {
+  private startShape(point:Point, kind:DragShapeKind): void {
     const p=this.grid(point);
     const item={id:createId(),kind,x:p.x,y:p.y,width:1,height:1,color:'#263348',fill:'transparent',stroke:2,dash:'solid' as const};
     this.model.project.shapes.push(item);this.model.selection={kind:'shape',id:item.id};
-    if (this.drag)this.drag.hit={kind:'shape',id:item.id};
+    if (this.drag)Object.assign(this.drag,{hit:{kind:'shape',id:item.id},drawing:kind});
+    this.model.changed();
+  }
+  private resizeShape(drag:Drag,world:Point,constrain:boolean):void {
+    const shape=this.model.project.shapes.find(item=>item.id===drag.hit?.id);
+    if(!shape||!drag.drawing)return;
+    Object.assign(shape,shapeBounds(drag.drawing,this.grid(drag.start),world,constrain));
+    this.model.changed();
+  }
+  private updateConstraint(event:KeyboardEvent):void {
+    const drag=this.drag;
+    if(event.key!=='Shift'||!drag?.drawing||!drag.moved)return;
+    this.resizeShape(drag,drag.prior,event.shiftKey);
+  }
+  private discardShape():void {
+    const drag=this.drag;
+    if(!drag?.drawing)return;
+    this.drag=null;
+    this.model.project.shapes=this.model.project.shapes.filter(shape=>shape.id!==drag.hit?.id);
+    this.model.selection=null;
     this.model.changed();
   }
   private wireClick(point:Point,hit:Hit|null):void {
@@ -123,6 +146,7 @@ export class PointerController {
     drag.moved=drag.moved||Math.hypot(screen.x-drag.screen.x,screen.y-drag.screen.y)>2;
     if (event.buttons===0) return;
     if (event.button===1||this.tool==='pan') {this.renderer.offset.x+=screen.x-drag.screen.x;this.renderer.offset.y+=screen.y-drag.screen.y;drag.screen=screen;drag.prior=world;this.renderer.invalidate();return;}
+    if(drag.drawing) {this.resizeShape(drag,world,event.shiftKey);drag.prior=world;return;}
     if(drag.marquee) {this.renderer.marquee={start:drag.start,end:world};this.renderer.invalidate();return;}
     if(drag.groupIds.length>1) {
       this.moveGroup(drag.groupIds,dx,dy);
@@ -144,11 +168,8 @@ export class PointerController {
     if (hit.kind==='symbol'&&symbol) {symbol.x+=dx;symbol.y+=dy;}
     const shape=this.model.project.shapes.find(item=>item.id===hit.id);
     if (hit.kind==='shape'&&shape) {
-      const drawing=this.tool==='rectangle'||this.tool==='ellipse'||this.tool==='line';
-      shape.width=drawing?world.x-shape.x:shape.width;
-      shape.height=drawing?world.y-shape.y:shape.height;
-      shape.x+=drawing?0:dx;shape.y+=drawing?0:dy;
-      shape.points?.forEach(point=>{point.x+=drawing?0:dx;point.y+=drawing?0:dy;});
+      shape.x+=dx;shape.y+=dy;
+      shape.points?.forEach(point=>{point.x+=dx;point.y+=dy;});
     }
     drag.prior=world;drag.screen=screen;this.model.changed();
   }
@@ -170,11 +191,14 @@ export class PointerController {
     this.router.slideLeg(wire,index,delta,drag.originalRoute);
   }
   private up(event:PointerEvent):void {
-    const drag=this.drag;this.drag=null;
+    const drag=this.drag;
+    if(drag?.drawing&&!drag.moved)this.discardShape();
+    this.drag=null;
     if (this.canvas.hasPointerCapture(event.pointerId))this.canvas.releasePointerCapture(event.pointerId);
     if(drag?.marquee) {this.completeMarquee(drag,this.pos(event).world);return;}
     if (!drag||!drag.moved) return;
-    const {world}=this.pos(event);const target=this.tester.at(world,12/this.renderer.zoom,drag.hit?.id);
+    const {world}=this.pos(event);
+    if(drag.drawing){this.resizeShape(drag,world,event.shiftKey);this.commit();return;}const target=this.tester.at(world,12/this.renderer.zoom,drag.hit?.id);
     const hit=drag.hit;
     if(hit?.kind==='symbol')this.spliceMovedSymbol(hit.id);
     if (hit?.kind==='anchor' && target?.kind==='segment') this.connectOnCable(hit.id,target.id,world);
@@ -236,6 +260,6 @@ export class PointerController {
     this.model.selection={kind:'wire',id:wire.id};this.commit();
   }
   private wheel(event:WheelEvent):void {event.preventDefault();const screen=this.pos(event).screen;this.renderer.zoomAt(event.deltaY<0?1.12:1/1.12,screen);}
-  public cancelPending():void {this.paths.cancel();this.pending=null;this.drag=null;this.renderer.marquee=null;this.renderer.invalidate();}
+  public cancelPending():void {this.discardShape();this.paths.cancel();this.pending=null;this.drag=null;this.renderer.marquee=null;this.renderer.invalidate();}
   private cancel():void {this.cancelPending();}
 }

@@ -29,7 +29,7 @@ export class HitTester {
         if (pointDistance(p,point)<radius) return {kind:'waypoint',id:wire.id,index};
       }
       const near=this.router.nearestSegment(wire,point);
-      if (near && near.distance<radius) return {kind:'segment',id:wire.id,index:near.index};
+      if (near && near.distance<Math.max(radius,wire.width/2+(wire.borderWidth??0))) return {kind:'segment',id:wire.id,index:near.index};
     }
     for (const component of [...this.model.project.components].reverse()) {
       if (ComponentGeometry.contains(component,point)) return {kind:'component',id:component.id};

@@ -84,6 +84,9 @@ export function WireView({wire}:{wire:Wire}) {
     <Field label="Colour" name="color" value={wire.color} type="color" />
     <button className="wide" data-action="apply-colour">Apply colour</button>
     <Field label="Thickness" name="width" value={wire.width} type="number" />
+    <Field label="Border colour" name="borderColor" value={wire.borderColor??'#263348'} type="color" />
+    <Field label="Border thickness (per side)" name="borderWidth" value={wire.borderWidth??0} type="number" />
+    <p className="help">Set border thickness to zero to remove the outline.</p>
     <Choice label="Line pattern" name="dash" value={wire.dash}
       options={['solid','dash','dot','dashdot']} />
     <button className="wide" data-action="detach-from">Disconnect start</button>
@@ -132,7 +135,7 @@ export function ShapeView({shape}:{shape:Shape}) {
   return <>
     <Heading>Shape</Heading>
     <Choice label="Type" name="kind" value={shape.kind}
-      options={['rectangle','ellipse','line','polyline','polygon']} />
+      options={['rectangle','ellipse','triangle','line','polyline','polygon']} />
     <Field label="Stroke colour" name="color" value={shape.color} type="color" />
     <Field label="Fill colour" name="fill" value={shape.fill} />
     <Field label="Stroke width" name="stroke" type="number" value={shape.stroke} />

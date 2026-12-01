@@ -16,7 +16,7 @@ test('TSX shell exports every essential native DOM anchor and control',()=>{
     expect(html).toContain('id="'+id+'"');
   }
   for(const tool of ['select','wire','component','symbol','rectangle','ellipse',
-    'polyline','polygon'])expect(html).toContain('data-tool="'+tool+'"');
+    'triangle','polyline','polygon'])expect(html).toContain('data-tool="'+tool+'"');
   for(const command of ['undo','redo','open','new','html','json','shortcuts'])
     expect(html).toContain('data-command="'+command+'"');
 });
@@ -50,6 +50,8 @@ test('TSX property inspector retains delegated editing keys and colour input',()
   expect(wireHtml).toContain('data-key="color"');
   expect(wireHtml).toContain('type="color"');
   expect(wireHtml).toContain('data-action="apply-colour"');
+  expect(wireHtml).toContain('data-key="borderColor"');
+  expect(wireHtml).toContain('data-key="borderWidth"');
   const symbolHtml=render2Mkup(createElement(SymbolView,{symbol:{
     id:'R1',x:100,y:100,kind:'resistor',scale:1,rotation:0,
     color:'#222222',label:'<R1>',value:'3R3 Ω'
@@ -79,7 +81,7 @@ test('drawing toolbar exposes descriptive SVG icons and accessible hover tooltip
   const html=render2Mkup(createElement(EditorShell));
   const iconOnlyTools=[
     'select','pan','wire','junction','component','text','rectangle','ellipse',
-    'line','polyline','polygon','symbol'
+    'triangle','line','polyline','polygon','symbol'
   ];
   const iconOnlyCommands=['pdf','remove-template','fit','shortcuts'];
   for(const [attribute,names] of [

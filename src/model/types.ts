@@ -2,13 +2,13 @@
 export type Point = { x: number; y: number };
 export type PinSide = 'left' | 'right';
 export type Dash = 'solid' | 'dash' | 'dot' | 'dashdot';
-export type ShapeKind = 'rectangle' | 'ellipse' | 'line' | 'polyline' | 'polygon';
+export type ShapeKind = 'rectangle' | 'ellipse' | 'triangle' | 'line' | 'polyline' | 'polygon';
 export type SymbolKind = 'ground' | 'vcc' | 'vdd' | 'vss' | 'nc' | 'resistor' | 'capacitor' | 'inductor' | 'diode' | 'led' | 'fuse' | 'switch' | 'testpoint';
 export interface Pin { id: string; number: string; label: string; side: PinSide }
 export interface Component { id: string; name: string; detail: string; x: number; y: number; width: number; pins: Pin[]; rotation?: 0|90|180|270; mirrorX?: boolean; mirrorY?: boolean }
 export interface FreeAnchor extends Point { id: string; kind: 'free' | 'junction' }
 /** A wire's endpoints are permanent anchor IDs, even when disconnected from components. */
-export interface Wire { id: string; from: string; to: string; points: Point[]; color: string; dash: Dash; width: number; label: string }
+export interface Wire { id: string; from: string; to: string; points: Point[]; color: string; dash: Dash; width: number; label: string; borderColor?: string; borderWidth?: number }
 export interface Annotation { id: string; text: string; x: number; y: number; size: number; font: string; color: string; bold: boolean }
 export interface Shape { id: string; kind: ShapeKind; x: number; y: number; width: number; height: number; color: string; fill: string; stroke: number; dash: Dash; points?: Point[] }
 export interface SymbolInstance extends Point { id: string; kind: SymbolKind; scale: number; rotation: number; color: string; label: string; value?: string; terminals?: string[] }
