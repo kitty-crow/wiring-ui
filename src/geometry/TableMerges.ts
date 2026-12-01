@@ -80,7 +80,7 @@ function transferOwner(table:DrawingTable,merge:CellMerge,axis:'row'|'column'):v
   const owner=table.cells[merge.row]?.[merge.column];
   const target=table.cells[merge.row+(axis==='row'?1:0)]?.[merge.column+(axis==='column'?1:0)];
   if(!owner||!target)return;
-  Object.assign(target,{text:owner.text,fill:owner.fill,color:owner.color,bold:owner.bold});
+  Object.assign(target,{text:owner.text,fill:owner.fill,color:owner.color,bold:owner.bold,align:owner.align??'left',verticalAlign:owner.verticalAlign??'top'});
 }
 /** A seam is internal to one logical cell and must not be rendered. */
 export function sameOwner(owners:Map<number,CellMerge>,columns:number,row:number,column:number,otherRow:number,otherColumn:number):boolean {

@@ -21,7 +21,7 @@ import { CharacterPalette } from '../ui/CharacterPalette';
 import { InspectorDock } from '../ui/InspectorDock';
 import { AnnotationEditor } from '../ui/AnnotationEditor';
 import {TableCellEditor} from '../ui/TableCellEditor';
-import {tableCount} from '../geometry/TableGeometry';
+import {tableCount,cellPosition} from '../geometry/TableGeometry';
 
 const byId = <T extends HTMLElement>(id:string):T => {
   const result=document.getElementById(id);
@@ -77,7 +77,11 @@ export class EditorApp {
       this.settingsStore.write(this.settings);
     });
     new ShortcutController((name,event)=>this.commands.run(name,event));
-    this.menu=new ContextMenuController(canvas,this.model,this.renderer,(action,point)=>{this.inspectorSelection='';this.commands.menu(action,point);this.updated();});
+    this.menu=new ContextMenuController(canvas,this.model,this.renderer,(action,point)=>{
+      this.inspectorSelection='';
+      if(action==='table-format-cell'){this.updated();byId<HTMLButtonElement>('inspector-edge').click();byId<HTMLElement>('inspector').scrollTop=0;return;}
+      this.commands.menu(action,point);this.updated();
+    });
     new CharacterPalette(byId('character-palette'));
     this.setupToolbar();this.setupInputs();this.setupResize();this.applySettings();
     this.renderer.resize();this.fit();this.inspector.render();
@@ -95,7 +99,9 @@ export class EditorApp {
   private tableSizeKey():string {
     const selection=this.model.selection;
     const table=selection?.kind==='table'?this.model.project.tables?.find(item=>item.id===selection.id):undefined;
-    return table?table.rows.join(',')+';'+table.columns.join(',')+';'+JSON.stringify(table.merges??[]):'';
+    if(!table)return '';
+    const {row,column}=cellPosition(table,selection?.index??0);
+    return table.rows.join(',')+';'+table.columns.join(',')+';'+JSON.stringify(table.merges??[])+':'+JSON.stringify(table.cells[row]?.[column])+':'+table.fontSize+':'+table.lineColor+':'+table.lineWidth;
   }
   private commit():void { this.commands.record(); }
   private scheduleSave():void {

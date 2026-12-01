@@ -75,6 +75,32 @@ try{
   if(!saved||saved.rows.length!==3||saved.columns.length!==5)throw Error('Row/column editing failed');
   if(saved.cells[0]?.[0]?.text!=='SONAR RS-422'||saved.cells[0]?.[2]?.text!=='TxB')throw Error('Structural changes did not preserve retained cells');
   if(saved?.cells[0]?.[0]?.fill!=='#ffee00'||saved.cells[0]?.[0]?.borders.right!==false||saved.cells[0]?.[1]?.borders.left!==false)throw Error('Cell colours or shared border not persisted');
+  // Cell formatting controls are first in the inspector, with independent values.
+  await page.getByRole('button',{name:'New',exact:true}).click();
+  await page.getByRole('button',{name:'Table',exact:true}).click();
+  await page.locator('#table-rows').fill('2');
+  await page.locator('#table-columns').fill('3');
+  await page.getByRole('button',{name:'Draw table',exact:true}).click();
+  await drag(510,140,810,260);
+  await canvas.click({position:{x:540,y:160},button:'right'});
+  await page.getByRole('menuitem',{name:'Format cell',exact:true}).click();
+  await page.locator('[data-table-key="color"]').waitFor({state:'visible'});
+  await field('color','#1144aa');
+  await field('fill','#eecc66');
+  await page.locator('[data-table-key="align"]').selectOption('center');
+  await page.locator('[data-table-key="verticalAlign"]').selectOption('middle');
+  let formatted=(await save()).tables?.[0];
+  if(formatted?.cells[0]?.[0]?.color!=='#1144aa'||formatted.cells[0]?.[0]?.fill!=='#eecc66'||formatted.cells[0]?.[0]?.align!=='center'||formatted.cells[0]?.[0]?.verticalAlign!=='middle')throw Error('Cell formatting did not persist');
+  if(formatted.cells[0]?.[1]?.align!=='left'||formatted.cells[0]?.[1]?.fill!=='#ffffff')throw Error('Formatting affected another cell');
+  await canvas.dblclick({position:{x:540,y:160}});
+  await cellEditor.waitFor({state:'visible'});
+  if(await cellEditor.evaluate(el=>getComputedStyle(el).textAlign)!=='center')throw Error('Inline editor alignment missing');
+  await cellEditor.fill('Centred text');await cellEditor.press('Enter');
+  await canvas.click({position:{x:610,y:170},button:'right'});
+  await page.getByRole('menuitem',{name:'Remove divider (merge cells)',exact:true}).click();
+  formatted=(await save()).tables?.[0];
+  if(formatted?.merges?.[0]?.columnSpan!==2||formatted.cells[0]?.[0]?.align!=='center'||formatted.cells[0]?.[0]?.verticalAlign!=='middle'||formatted.cells[0]?.[0]?.fill!=='#eecc66')throw Error('Merge lost cell formatting');
+  console.log('Independent cell alignment, colours, inline editor and merged formatting passed.');
   // Refit and draw a fresh 2×3 table to exercise individual dividers.
   await page.getByRole('button',{name:'New',exact:true}).click();
   await page.getByRole('button',{name:'Table',exact:true}).click();

@@ -4,6 +4,12 @@ This project follows [Semantic Versioning](https://semver.org/) for application 
 Prior to 1.0.0 the editor remains a **beta**: the wire/project format is currently
 schema version 1, which is independent of the application version.
 
+## 0.9.2 (2026-12-01)
+
+- Per-cell horizontal and vertical text alignment, including multiline and merged cells.
+- Cell text and background colours moved to the top of Properties, with a direct Format cell context-menu action.
+- Preserve cell formatting when saving, undoing, copying, or moving merged-cell owners.
+
 ## 0.9.1 (2026-12-01)
 
 - Right-click individual table dividers to merge cells or hide/show individual grid segments.

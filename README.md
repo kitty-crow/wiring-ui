@@ -73,3 +73,5 @@ The document schema is version 1, the PDF background importer loads the first pa
 - Hold the middle mouse button while dragging to pan temporarily, without switching tools. Use Table (U) to choose dimensions and drag a table onto the canvas. Double-click a cell to edit, drag the bottom-right handle to resize, and use Properties to insert/remove rows and columns, auto-fit, set colours and toggle individual borders.
 
 - Right-click an internal table grid line and choose **Remove divider (merge cells)** to fuse adjacent cells. Hide/show a single line independently, or split a merged cell again. Merging keeps text from both cells in the top-left cell, on separate lines, using its formatting. Rectangular merges can span multiple rows and columns.
+
+- Right-click a cell and choose **Format cell** for independent foreground/background colours, horizontal left/centre/right and vertical top/middle/bottom alignment, bold and text. The formatting controls are at the top of Properties.

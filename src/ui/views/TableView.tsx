@@ -20,6 +20,23 @@ export function TableView({table,index}:{table:DrawingTable;index:number}){
   const span=spanAt(table,row,column);
   return <>
     <div className="panel-title">Table</div>
+    <div className="section-heading table-cell-heading">Cell {row+1}, {column+1} formatting</div>
+    {span.rowSpan>1||span.columnSpan>1?<p className="help">Merged cell: {span.rowSpan} rows × {span.columnSpan} columns</p>:null}
+    {cell&&<>
+      <div className="table-cell-colours">
+        <Field label="Text colour" name="color" value={cell.color} type="color"/>
+        <Field label="Background colour" name="fill" value={cell.fill} type="color"/>
+      </div>
+      <label className="field"><span>Horizontal alignment</span><select data-table-key="align" defaultValue={cell.align??'left'}><option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option></select></label>
+      <label className="field"><span>Vertical alignment</span><select data-table-key="verticalAlign" defaultValue={cell.verticalAlign??'top'}><option value="top">Top</option><option value="middle">Middle</option><option value="bottom">Bottom</option></select></label>
+      <label className="field table-border-field"><span>Bold text</span><input type="checkbox" data-table-key="bold" defaultChecked={cell.bold}/></label>
+      <label className="field"><span>Cell text</span><textarea data-table-key="text" rows={3} maxLength={20000} defaultValue={cell.text}/></label>
+      <div className="section-heading">Cell borders</div>
+      <div className="table-cell-borders">
+      {(['top','right','bottom','left'] as CellEdge[]).map(edge=><label className="field table-border-field" key={edge}><span>{edge}</span><input type="checkbox" data-table-key={edge} defaultChecked={borderVisible(table,row,column,edge)}/></label>)}
+      </div>
+    </>}
+    <div className="section-heading">Table settings</div>
     <p className="help">Drag table to move; drag the blue bottom-right handle to resize. Double-click a cell to type. Right-click a divider to merge cells or hide/show the line.</p>
     <Field label="Rows" name="rows" value={table.rows.length}/>
     <Field label="Columns" name="columns" value={table.columns.length}/>
@@ -31,8 +48,7 @@ export function TableView({table,index}:{table:DrawingTable;index:number}){
     <button className="wide" data-table-action="autofit">Auto-fit contents</button>
     <button className="wide" data-table-action="show-grid">Show all borders</button>
     <button className="wide" data-table-action="hide-grid">Hide all borders</button>
-    <div className="section-heading">Cell {row+1}, {column+1}</div>
-    {span.rowSpan>1||span.columnSpan>1?<p className="help">Merged cell: {span.rowSpan} rows × {span.columnSpan} columns</p>:null}
+    <div className="section-heading">Cell structure</div>
     <button className="wide" data-table-action="merge-right" disabled={!mergeCandidate(table,row,column,'right')}>Merge with cell to right</button>
     <button className="wide" data-table-action="merge-down" disabled={!mergeCandidate(table,row,column,'bottom')}>Merge with cell below</button>
     <button className="wide" data-table-action="split-cell" disabled={span.rowSpan===1&&span.columnSpan===1}>Split merged cell</button>
@@ -44,14 +60,6 @@ export function TableView({table,index}:{table:DrawingTable;index:number}){
     <button className="wide" data-table-action="remove-row">Remove selected row</button>
     <button className="wide" data-table-action="insert-column">Insert column after</button>
     <button className="wide" data-table-action="remove-column">Remove selected column</button>
-    {cell&&<>
-      <label className="field"><span>Cell text</span><textarea data-table-key="text" rows={3} maxLength={20000} defaultValue={cell.text}/></label>
-      <Field label="Cell background" name="fill" value={cell.fill} type="color"/>
-      <Field label="Text colour" name="color" value={cell.color} type="color"/>
-      <label className="field table-border-field"><span>Bold text</span><input type="checkbox" data-table-key="bold" defaultChecked={cell.bold}/></label>
-      <div className="section-heading">Cell borders</div>
-      {(['top','right','bottom','left'] as CellEdge[]).map(edge=><label className="field table-border-field" key={edge}><span>{edge}</span><input type="checkbox" data-table-key={edge} defaultChecked={borderVisible(table,row,column,edge)}/></label>)}
-    </>}
     <div className="property-actions"><button data-action="duplicate">Duplicate</button><button data-action="delete" className="danger">Delete</button></div>
   </>;
 }

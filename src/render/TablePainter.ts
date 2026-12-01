@@ -1,6 +1,7 @@
 import type {DrawingTable,CellEdge} from '../model/types';
 import {cellPosition,cellRect,tableSize} from '../geometry/TableGeometry';
 import {mergeOwners,sameOwner} from '../geometry/TableMerges';
+import {cellTextLayout} from '../geometry/TableTextLayout';
 export function drawTable(ctx:CanvasRenderingContext2D,table:DrawingTable,selected:boolean,index:number|undefined,zoom:number):void {
   ctx.save();
   ctx.textBaseline='top';ctx.lineWidth=table.lineWidth;ctx.strokeStyle=table.lineColor;
@@ -16,7 +17,9 @@ export function drawTable(ctx:CanvasRenderingContext2D,table:DrawingTable,select
     ctx.fillStyle=cell.fill;ctx.fillRect(x,y,width,height);
     ctx.save();ctx.beginPath();ctx.rect(x+2,y+2,Math.max(0,width-4),Math.max(0,height-4));ctx.clip();
     ctx.fillStyle=cell.color;ctx.font=(cell.bold?'bold ':'')+table.fontSize+'px Arial';
-    cell.text.split('\n').forEach((line,i)=>ctx.fillText(line,x+6,y+6+i*table.fontSize*1.35));
+    const layout=cellTextLayout(cell,{x,y,width,height},table.fontSize);
+    ctx.textAlign=layout.align;
+    layout.lines.forEach((line,i)=>ctx.fillText(line,layout.x,layout.y+i*layout.lineHeight));
     ctx.restore();
   }
   if(table.lineWidth>0)drawBorders(ctx,table);

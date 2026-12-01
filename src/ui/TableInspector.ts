@@ -21,6 +21,8 @@ export class TableInspector {
     if(key==='fill'&&cell)cell.fill=value;
     if(key==='color'&&cell)cell.color=value;
     if(key==='bold'&&cell)cell.bold=checked;
+    if(key==='align'&&cell&&(value==='left'||value==='center'||value==='right'))cell.align=value;
+    if(key==='verticalAlign'&&cell&&(value==='top'||value==='middle'||value==='bottom'))cell.verticalAlign=value;
     if(edges.includes(key as CellEdge))setCellBorder(table,row,column,key as CellEdge,checked);
     const r=key==='row'?Math.floor(number(value,row+1,1,table.rows.length))-1:Math.min(row,table.rows.length-1);
     const c=key==='column'?Math.floor(number(value,column+1,1,table.columns.length))-1:Math.min(column,table.columns.length-1);

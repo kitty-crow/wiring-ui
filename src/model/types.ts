@@ -15,7 +15,9 @@ export interface SymbolInstance extends Point { id: string; kind: SymbolKind; sc
 /** Embedded rasterised PDF or supplied image. No external resource URLs required. */
 export interface Background { data: string; opacity: number; x: number; y: number; width: number; height: number }
 export type CellEdge = 'top'|'right'|'bottom'|'left';
-export interface TableCell {text:string;fill:string;color:string;bold:boolean;borders:Record<CellEdge,boolean>}
+export type CellHorizontalAlign = 'left'|'center'|'right';
+export type CellVerticalAlign = 'top'|'middle'|'bottom';
+export interface TableCell {text:string;fill:string;color:string;bold:boolean;align?:CellHorizontalAlign;verticalAlign?:CellVerticalAlign;borders:Record<CellEdge,boolean>}
 export interface CellMerge {row:number;column:number;rowSpan:number;columnSpan:number}
 export interface DrawingTable extends Point {id:string;rows:number[];columns:number[];cells:TableCell[][];fontSize:number;lineColor:string;lineWidth:number;merges?:CellMerge[]}
 export interface ObjectGroup { id:string; ids:string[] }

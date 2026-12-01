@@ -2,11 +2,13 @@ import type {DrawingTable} from '../model/types';
 import {ProjectModel} from '../model/ProjectModel';
 import {CanvasRenderer} from '../render/CanvasRenderer';
 import {cellPosition,cellRect} from '../geometry/TableGeometry';
+import {verticalTextOffset,CELL_LINE_HEIGHT} from '../geometry/TableTextLayout';
 
 export class TableCellEditor {
   private active:{id:string;index:number}|null=null;
   public constructor(private readonly field:HTMLTextAreaElement,private readonly canvas:HTMLCanvasElement,
     private readonly model:ProjectModel,private readonly renderer:CanvasRenderer,private readonly record:()=>void){
+    field.addEventListener('input',()=>this.alignText());
     field.addEventListener('blur',()=>this.finish(true,false));
     field.addEventListener('keydown',event=>this.keydown(event));
   }
@@ -27,7 +29,19 @@ export class TableCellEditor {
     this.field.style.height=Math.min(Math.max(24,rect.height*zoom),this.canvas.clientHeight-y)+'px';
     this.field.style.fontSize=Math.max(10,table.fontSize*zoom)+'px';this.field.style.fontWeight=cell.bold?'bold':'normal';
     this.field.style.color=cell.color;this.field.style.backgroundColor=cell.fill;
+    this.field.style.textAlign=cell.align??'left';
+    this.field.wrap='off';this.alignText();
     this.field.focus({preventScroll:true});this.field.select();
+  }
+  private alignText():void {
+    const active=this.active;
+    const table=this.model.project.tables?.find(item=>item.id===active?.id);
+    if(!active||!table)return;
+    const {row,column}=cellPosition(table,active.index),cell=table.cells[row]?.[column];
+    const font=Math.max(10,table.fontSize*this.renderer.zoom);
+    const height=this.field.clientHeight;
+    const textHeight=this.field.value.split('\n').length*font*CELL_LINE_HEIGHT;
+    this.field.style.paddingTop=verticalTextOffset(height,textHeight,cell?.verticalAlign,4)+'px';
   }
   private keydown(event:KeyboardEvent):void {
     if(event.isComposing)return;

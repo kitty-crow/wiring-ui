@@ -10,7 +10,7 @@ import {mergeCandidate,spanAt} from '../geometry/TableMerges';
 
 export type ContextAction = 'remove-bend' | 'add-bend' | 'split-wire' | 'reset-route' |
   'disconnect-start' | 'disconnect-end' | 'add-terminal' | 'copy' |
-  'cut' | 'paste' | 'duplicate' | 'delete' | 'disconnect-terminal' | 'group' | 'ungroup' | 'table-merge-divider' | 'table-toggle-divider' | 'table-merge-right' | 'table-merge-down' | 'table-split';
+  'cut' | 'paste' | 'duplicate' | 'delete' | 'disconnect-terminal' | 'group' | 'ungroup' | 'table-merge-divider' | 'table-toggle-divider' | 'table-merge-right' | 'table-merge-down' | 'table-split' | 'table-format-cell';
 type Option = Readonly<{ action: ContextAction; label: string }>;
 const option = (action: ContextAction, label: string): Option => ({ action, label });
 
@@ -121,6 +121,7 @@ export class ContextMenuController {
     const {row,column}=cellPosition(table,hit.index??0),span=spanAt(table,row,column);
     const divider=dividerAt(table,this.point,7/this.renderer.zoom);
     return [
+      option('table-format-cell','Format cell'),
       ...(divider&&mergeCandidate(table,divider.row,divider.column,divider.edge)?[option('table-merge-divider','Remove divider (merge cells)')]:[]),
       ...(divider?[option('table-toggle-divider',divider.visible?'Hide this line':'Show this line')]:[]),
       ...(mergeCandidate(table,row,column,'right')?[option('table-merge-right','Merge with cell to right')]:[]),
@@ -136,7 +137,7 @@ export class ContextMenuController {
     const valid: readonly ContextAction[] = [
       'remove-bend', 'add-bend', 'split-wire', 'reset-route', 'disconnect-start',
       'disconnect-end', 'add-terminal', 'copy', 'cut', 'paste', 'duplicate', 'delete',
-      'disconnect-terminal','group','ungroup','table-merge-divider','table-toggle-divider','table-merge-right','table-merge-down','table-split'
+      'disconnect-terminal','group','ungroup','table-merge-divider','table-toggle-divider','table-merge-right','table-merge-down','table-split','table-format-cell'
     ];
     if (!name || !valid.includes(name as ContextAction)) return;
     this.perform(name as ContextAction, this.point);

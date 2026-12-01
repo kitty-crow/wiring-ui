@@ -5,7 +5,7 @@ export const MIN_CELL_SIZE=16;
 const MAX_SIZE=100000;
 export const tableCount=(value:number):number=>Math.max(1,Math.min(MAX_TABLE_AXIS,Math.floor(value)||1));
 const sum=(values:readonly number[]):number=>values.reduce((total,value)=>total+value,0);
-const emptyCell=():TableCell=>({text:'',fill:'#ffffff',color:'#263348',bold:false,borders:{top:true,right:true,bottom:true,left:true}});
+const emptyCell=():TableCell=>({text:'',fill:'#ffffff',color:'#263348',bold:false,align:'left',verticalAlign:'top',borders:{top:true,right:true,bottom:true,left:true}});
 export const tableSize=(table:DrawingTable):{width:number;height:number}=>({width:sum(table.columns),height:sum(table.rows)});
 export function createTable(point:Point,rows:number,columns:number,width?:number,height?:number):DrawingTable {
   const r=tableCount(rows),c=tableCount(columns);

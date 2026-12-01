@@ -228,3 +228,7 @@
 .table-border-field{display:flex;justify-content:space-between;align-items:center}
 .table-border-field input{width:auto}
 @media print{#table-cell-editor,#table-setup{display:none!important}}
+
+.table-cell-heading{margin-top:0}
+.table-cell-colours,.table-cell-borders{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px}
+.table-cell-colours input[type=color]{height:38px;padding:3px;cursor:pointer}
