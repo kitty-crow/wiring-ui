@@ -220,3 +220,11 @@
 #annotation-editor{position:absolute;z-index:4;box-sizing:border-box;min-width:0;min-height:0;max-width:100%;max-height:100%;resize:none;padding:2px 4px;border:1px solid var(--accent);border-radius:2px;outline:none;overflow:auto;white-space:pre;box-shadow:0 2px 10px #0002}
 #annotation-editor[hidden]{display:none!important}
 @media print{#annotation-editor{display:none!important}}
+
+#table-cell-editor{position:absolute;z-index:5;box-sizing:border-box;resize:none;border:2px solid #2563eb;border-radius:0;line-height:1.35;outline:none;padding:4px;overflow:auto;font-family:Arial;white-space:pre}
+#table-cell-editor[hidden]{display:none!important}
+#table-setup{max-width:min(360px,calc(100vw - 24px));width:340px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);padding:20px}
+#table-setup::backdrop{background:#0006}
+.table-border-field{display:flex;justify-content:space-between;align-items:center}
+.table-border-field input{width:auto}
+@media print{#table-cell-editor,#table-setup{display:none!important}}

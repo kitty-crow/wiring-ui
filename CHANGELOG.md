@@ -4,6 +4,12 @@ This project follows [Semantic Versioning](https://semver.org/) for application 
 Prior to 1.0.0 the editor remains a **beta**: the wire/project format is currently
 schema version 1, which is independent of the application version.
 
+## 0.9.0 (2026-12-01)
+
+- Hold middle mouse and drag for temporary canvas panning without changing the active tool or drawing.
+- Editable, drawable tables: configurable rows/columns, per-cell text, fills, text colours, borders, row/column insertion/removal, auto-fit, sizing and selection handles.
+- Table data participates in the version-1 portable project format, selection, clipboard, groups and undo.
+
 ## 0.8.0 (2026-12-01)
 
 - Marquee and Shift selection across components, cables, annotations, shapes, symbols and nodes.

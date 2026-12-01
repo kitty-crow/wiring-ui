@@ -1,0 +1,42 @@
+import type {DrawingTable,CellEdge} from '../../model/types';
+import {cellPosition,tableSize} from '../../geometry/TableGeometry';
+
+function Field({label,name,value,type='number'}:{label:string;name:string;value:string|number;type?:string}){
+  return <label className="field"><span>{label}</span><input data-table-key={name} type={type} defaultValue={value}/></label>;
+}
+export function TableView({table,index}:{table:DrawingTable;index:number}){
+  const {row,column}=cellPosition(table,index),size=tableSize(table);
+  const cell=table.cells[row]?.[column];
+  return <>
+    <div className="panel-title">Table</div>
+    <p className="help">Drag table to move; drag the blue bottom-right handle to resize. Double-click a cell to type.</p>
+    <Field label="Rows" name="rows" value={table.rows.length}/>
+    <Field label="Columns" name="columns" value={table.columns.length}/>
+    <Field label="Width" name="width" value={Math.round(size.width*100)/100}/>
+    <Field label="Height" name="height" value={Math.round(size.height*100)/100}/>
+    <Field label="Font size" name="fontSize" value={table.fontSize}/>
+    <Field label="Grid colour" name="lineColor" value={table.lineColor} type="color"/>
+    <Field label="Grid thickness" name="lineWidth" value={table.lineWidth}/>
+    <button className="wide" data-table-action="autofit">Auto-fit contents</button>
+    <button className="wide" data-table-action="show-grid">Show all borders</button>
+    <button className="wide" data-table-action="hide-grid">Hide all borders</button>
+    <div className="section-heading">Cell {row+1}, {column+1}</div>
+    <Field label="Selected row" name="row" value={row+1}/>
+    <Field label="Selected column" name="column" value={column+1}/>
+    <Field label="Row height" name="rowHeight" value={table.rows[row]??32}/>
+    <Field label="Column width" name="columnWidth" value={table.columns[column]??100}/>
+    <button className="wide" data-table-action="insert-row">Insert row after</button>
+    <button className="wide" data-table-action="remove-row">Remove selected row</button>
+    <button className="wide" data-table-action="insert-column">Insert column after</button>
+    <button className="wide" data-table-action="remove-column">Remove selected column</button>
+    {cell&&<>
+      <label className="field"><span>Cell text</span><textarea data-table-key="text" rows={3} maxLength={20000} defaultValue={cell.text}/></label>
+      <Field label="Cell background" name="fill" value={cell.fill} type="color"/>
+      <Field label="Text colour" name="color" value={cell.color} type="color"/>
+      <label className="field table-border-field"><span>Bold text</span><input type="checkbox" data-table-key="bold" defaultChecked={cell.bold}/></label>
+      <div className="section-heading">Cell borders</div>
+      {(['top','right','bottom','left'] as CellEdge[]).map(edge=><label className="field table-border-field" key={edge}><span>{edge}</span><input type="checkbox" data-table-key={edge} defaultChecked={cell.borders[edge]}/></label>)}
+    </>}
+    <div className="property-actions"><button data-action="duplicate">Duplicate</button><button data-action="delete" className="danger">Delete</button></div>
+  </>;
+}

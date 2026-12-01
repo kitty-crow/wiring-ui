@@ -3,6 +3,8 @@ import { ProjectModel } from '../model/ProjectModel';
 import type { Component, Selection, Wire } from '../model/types';
 import { ClipboardService } from '../model/ClipboardService';
 import { replaceChildrenWithReact } from './reactHelpers';
+import {TableView} from './views/TableView';
+import {TableInspector} from './TableInspector';
 import {
   MultiSelectionView, DocumentView, ComponentView, WireView,
   AnnotationView, SymbolView, AnchorView, ShapeView
@@ -26,6 +28,8 @@ export class Inspector {
       replaceChildrenWithReact(this.root,createElement(MultiSelectionView,{count:this.model.selectedIds().length,components:this.model.selectedComponents().length,canGroup:this.model.canGroup(),canUngroup:this.model.canUngroup()}));
       return;
     }
+    const table=selected?.kind==='table'?project.tables?.find(item=>item.id===selected.id):undefined;
+    if(table){replaceChildrenWithReact(this.root,createElement(TableView,{table,index:selected?.index??0}));return;}
     const component=selected?.kind==='component'?this.model.component(selected.id):undefined;
     if(component){replaceChildrenWithReact(this.root,createElement(ComponentView,{component}));return;}
     const wire=selected?.kind==='wire'||selected?.kind==='waypoint'
@@ -57,6 +61,7 @@ export class Inspector {
   private handleChange(event:Event):void {
     const target=event.target;
     if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement))return;
+    if(target.dataset.tableKey){this.changeTable(target,target.dataset.tableKey);return;}
     const pinId=target.dataset.pin;
     if (pinId) {this.updatePin(pinId,target);return;}
     const key=target.dataset.key;
@@ -98,6 +103,7 @@ export class Inspector {
   private handleClick(event:MouseEvent):void {
     const target=event.target;
     if (!(target instanceof HTMLElement))return;
+    if(target.dataset.tableAction){this.tableAction(target.dataset.tableAction);return;}
     const remove=target.dataset.removePin;
     if (remove){this.removePin(remove);return;}
     const action=target.dataset.action;
@@ -113,8 +119,20 @@ export class Inspector {
     if(action==='detach-from'||action==='detach-to')this.detach(action==='detach-from'?'from':'to');
     this.record();
   }
+  private changeTable(target:HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement,key:string):void {
+    const selection=this.model.selection;
+    const table=selection?.kind==='table'?this.model.project.tables?.find(item=>item.id===selection.id):undefined;
+    if(!table||!selection)return;
+    selection.index=TableInspector.change(table,selection.index??0,key,target);this.record();this.render();
+  }
+  private tableAction(action:string):void {
+    const selection=this.model.selection;
+    const table=selection?.kind==='table'?this.model.project.tables?.find(item=>item.id===selection.id):undefined;
+    if(!table||!selection)return;
+    selection.index=TableInspector.action(table,selection.index??0,action);this.record();this.render();
+  }
   private duplicate():void {
-    if(this.model.selection?.kind==='multi'||this.model.selection?.kind==='all'){new ClipboardService(this.model).duplicate();return;}
+    if(this.model.selection?.kind==='multi'||this.model.selection?.kind==='all'||this.model.selection?.kind==='table'){new ClipboardService(this.model).duplicate();return;}
     this.model.duplicateSelected();
   }
   private selectedComponent():Component|undefined {

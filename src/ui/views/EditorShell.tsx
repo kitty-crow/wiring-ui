@@ -29,11 +29,12 @@ export function EditorShell({version = 'dev'}:{version?:string} = {}) {
       <nav className="toolbar" aria-label="Drawing tools">
         {([
           ['select','Select','Select and marquee-select (V)'],
-          ['pan','Pan','Pan canvas (H)'],
+          ['pan','Pan','Pan canvas (H), or hold middle mouse button'],
           ['wire','Cable','Draw a cable (W)'],
           ['junction','Junction','Create a junction (J)'],
           ['component','Block','Place a component (B)'],
           ['text','Text','Click to type text (T); double-click existing text to edit'],
+          ['table','Table','Choose rows and columns, then draw a table (U)'],
           ['rectangle','Rectangle','Draw a rectangle (R); hold Shift for a square'],
           ['ellipse','Ellipse','Draw an ellipse (E); hold Shift for a circle'],
           ['triangle','Triangle','Draw a triangle (A); hold Shift for equal sides'],
@@ -70,6 +71,7 @@ export function EditorShell({version = 'dev'}:{version?:string} = {}) {
         <section id="workspace" aria-label="Schematic canvas">
           <canvas id="grid-canvas" aria-hidden="true" />
           <canvas id="editor-canvas" tabIndex={0} aria-label="Interactive schematic drawing surface" />
+          <textarea id="table-cell-editor" aria-label="Edit table cell" hidden maxLength={20000} spellCheck={false} />
           <textarea id="annotation-editor" aria-label="Edit annotation" hidden maxLength={20000} spellCheck={false} />
           <button id="hover-add-pin" className="hover-add" hidden>+ Terminal</button>
         </section>
@@ -98,6 +100,15 @@ export function EditorShell({version = 'dev'}:{version?:string} = {}) {
           <div id="inspector" aria-label="Properties" />
         </aside>
       </main>
+      <dialog id="table-setup" aria-label="Create table">
+        <form id="table-setup-form">
+          <h2>Create table</h2>
+          <label className="field">Rows <input id="table-rows" type="number" min={1} max={100} required defaultValue={3} /></label>
+          <label className="field">Columns <input id="table-columns" type="number" min={1} max={100} required defaultValue={3} /></label>
+          <p className="help">Drag a rectangle on the canvas, or click for the default size.</p>
+          <div className="property-actions"><button type="submit">Draw table</button><button type="button" id="table-cancel">Cancel</button></div>
+        </form>
+      </dialog>
       <footer className="status">
         <span id="status" className="status-message" role="status">Ready</span>
         <span className="status-spacer" />

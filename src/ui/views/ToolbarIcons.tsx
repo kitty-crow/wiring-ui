@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
  * network request, runtime React root, or dynamic HTML string is required.
  */
 export type ToolbarIconName =
-  | 'select' | 'pan' | 'wire' | 'junction' | 'component' | 'text'
+  | 'select' | 'pan' | 'wire' | 'junction' | 'component' | 'text' | 'table'
   | 'rectangle' | 'ellipse' | 'triangle' | 'line' | 'polyline' | 'polygon' | 'symbol'
   | 'pdf' | 'remove-template' | 'fit' | 'shortcuts'
   | 'new' | 'undo' | 'redo' | 'open' | 'json' | 'html' | 'png' | 'print';
@@ -17,6 +17,7 @@ const shapes: Record<ToolbarIconName, ReactNode> = {
   junction: <><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/></>,
   component: <><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M2 8h3m-3 5h3m-3 5h3m14-10h3m-3 5h3m-3 5h3"/></>,
   text: <path d="M4 6V4h16v2M12 4v16m-4 0h8"/>,
+  table: <><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M3 14h18M9 4v16M15 4v16"/></>,
   rectangle: <rect x="4" y="6" width="16" height="12" rx="1"/>,
   triangle: <polygon points="12,3 22,21 2,21"/>,
   ellipse: <ellipse cx="12" cy="12" rx="9" ry="6.5"/>,

@@ -20,6 +20,8 @@ import { ShortcutHelp } from '../ui/ShortcutHelp';
 import { CharacterPalette } from '../ui/CharacterPalette';
 import { InspectorDock } from '../ui/InspectorDock';
 import { AnnotationEditor } from '../ui/AnnotationEditor';
+import {TableCellEditor} from '../ui/TableCellEditor';
+import {tableCount} from '../geometry/TableGeometry';
 
 const byId = <T extends HTMLElement>(id:string):T => {
   const result=document.getElementById(id);
@@ -38,6 +40,7 @@ export class EditorApp {
   private readonly pointer: PointerController;
   private readonly inspector: Inspector;
   private readonly annotationEditor:AnnotationEditor;
+  private readonly cellEditor:TableCellEditor;
   private readonly commands: EditorCommands;
   private readonly menu: ContextMenuController;
   private readonly help = new ShortcutHelp();
@@ -63,9 +66,10 @@ export class EditorApp {
     this.annotationEditor=new AnnotationEditor(byId<HTMLTextAreaElement>('annotation-editor'),canvas,this.model,this.renderer,()=>{
       this.inspectorSelection='';this.commit();
     });
+    this.cellEditor=new TableCellEditor(byId<HTMLTextAreaElement>('table-cell-editor'),canvas,this.model,this.renderer,()=>{this.inspectorSelection='';this.commit();});
     this.pointer=new PointerController(canvas,this.model,this.renderer,()=>this.commit(),(point,id)=>{
       this.selectTool('select');this.annotationEditor.open(point,id);
-    });
+    },(id,index)=>this.cellEditor.open(id,index),()=>this.selectTool('select'));
     this.pointer.snap=this.settings.snap;
     this.inspector=new Inspector(byId('inspector'),this.model,()=>this.commit());
     new InspectorDock(byId('editor-main'),this.settings.inspectorPinned,pinned=>{
@@ -82,11 +86,16 @@ export class EditorApp {
   }
   private updated(): void {
     this.renderer.invalidate();
-    const key=this.model.selection?.kind+':'+this.model.selection?.id+':'+this.model.selection?.index+':'+this.model.selection?.ids?.join(',')+':'+this.model.canGroup()+':'+this.model.canUngroup();
+    const key=this.model.selection?.kind+':'+this.model.selection?.id+':'+this.model.selection?.index+':'+this.model.selection?.ids?.join(',')+':'+this.model.canGroup()+':'+this.model.canUngroup()+':'+this.tableSizeKey();
     if (key!==this.inspectorSelection){this.inspector.render();this.inspectorSelection=key;}
     const name=byId<HTMLElement>('document-name');
     name.textContent=this.model.project.name;
     this.status.textContent=this.model.project.components.length+' blocks · '+this.model.project.wires.length+' cables · '+this.model.project.symbols.length+' symbols · '+this.renderer.backend;
+  }
+  private tableSizeKey():string {
+    const selection=this.model.selection;
+    const table=selection?.kind==='table'?this.model.project.tables?.find(item=>item.id===selection.id):undefined;
+    return table?table.rows.join(',')+';'+table.columns.join(','):'';
   }
   private commit():void { this.commands.record(); }
   private scheduleSave():void {
@@ -100,17 +109,27 @@ export class EditorApp {
     try{const state=await this.store.load();if(state){this.model.set(this.codec.parse(this.codec.encode(state)));this.commands.reset();this.fit();}}catch(error){this.alert('Could not restore last project: '+String(error));}
   }
   private setupToolbar():void {
-    const tools=['select','pan','wire','component','text','rectangle','ellipse','triangle','line','polyline','polygon','symbol','junction'] as Tool[];
+    const tools=['select','pan','wire','component','text','table','rectangle','ellipse','triangle','line','polyline','polygon','symbol','junction'] as Tool[];
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-tool]')) {
       button.addEventListener('click',()=>{
         const tool=button.dataset.tool as Tool;
         if (!tools.includes(tool))return;
-        this.pointer.setTool(tool);
-        for (const item of document.querySelectorAll<HTMLButtonElement>('[data-tool]'))item.classList.toggle('active',item===button);
-        this.status.textContent=tool==='wire'?'Click first anchor, then second anchor. Click empty space for a free end.':tool==='junction'?'Click a cable to split or join crossing cables.':'Tool: '+tool;
+        this.requestTool(tool,button);
       });
     }
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-command]'))button.addEventListener('click',()=>this.command(button.dataset.command??''));
+    const dialog=byId<HTMLDialogElement>('table-setup');
+    const form=byId<HTMLFormElement>('table-setup-form');
+    form.addEventListener('submit',event=>{
+      event.preventDefault();
+      this.pointer.tableRows=tableCount(Number(byId<HTMLInputElement>('table-rows').value));
+      this.pointer.tableColumns=tableCount(Number(byId<HTMLInputElement>('table-columns').value));
+      dialog.close();
+      const button=document.querySelector<HTMLButtonElement>('[data-tool="table"]');
+      if(button)this.activateTool('table',button);
+    });
+    dialog.addEventListener('keydown',event=>event.stopPropagation());
+    byId('table-cancel').addEventListener('click',()=>dialog.close());
     const picker=byId<HTMLSelectElement>('symbol-picker');
     replaceChildrenWithReact(picker, createElement(SymbolPickerView,{kinds:new SymbolLibrary().kinds()}));
     this.pointer.symbol=picker.value as typeof this.pointer.symbol;
@@ -124,6 +143,15 @@ export class EditorApp {
     });
     this.sheet.addEventListener('pointermove',event=>this.showHover(event));
     this.sheet.addEventListener('pointerleave',()=>{byId<HTMLElement>('hover-add-pin').hidden=true;});
+  }
+  private requestTool(tool:Tool,button:HTMLButtonElement):void {
+    if(tool==='table'){byId<HTMLDialogElement>('table-setup').showModal();return;}
+    this.activateTool(tool,button);
+  }
+  private activateTool(tool:Tool,button:HTMLButtonElement):void {
+    this.pointer.setTool(tool);
+    for(const item of document.querySelectorAll<HTMLButtonElement>('[data-tool]'))item.classList.toggle('active',item===button);
+    this.status.textContent=tool==='table'?'Drag to draw a table, or click for default size.':tool==='wire'?'Click first anchor, then second anchor. Click empty space for a free end.':tool==='junction'?'Click a cable to split or join crossing cables.':'Tool: '+tool;
   }
   private selectTool(tool:Tool):void {const button=document.querySelector<HTMLButtonElement>('[data-tool="'+tool+'"]');button?.click();}
   private showHover(event:PointerEvent):void {

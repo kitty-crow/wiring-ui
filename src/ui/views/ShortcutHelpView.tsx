@@ -8,6 +8,8 @@ export function ShortcutHelpView() {
     ['Save project / Save HTML','Ctrl/Cmd+S / Ctrl/Cmd+Shift+S'],
     ['Open / New / Print','Ctrl/Cmd+O / N / P'],
     ['Nudge selected item','Arrow keys (10 units), Shift+Arrow (20), Alt+Arrow (1)'],
+    ['Temporary pan','Hold and drag the middle mouse button from any drawing tool'],
+    ['Tables','U: choose dimensions, draw a table; double-click a cell to edit; use Properties for borders, colours and auto-fit'],
     ['Drawing tools','V Select, H Pan, W Cable, B Block, J Junction, T Text, S Symbol'],
     ['Rotate / Mirror','Ctrl/Cmd+R clockwise 90°, Ctrl/Cmd+Shift+R counter-clockwise 90°; Ctrl/Cmd+E left-right, Ctrl/Cmd+Shift+E up-down (hovered component or selected group)'],
     ['Marquee selection','Select tool: drag from empty canvas; left-to-right contains objects, right-to-left intersects them. Shift-click/drag extends selection'],

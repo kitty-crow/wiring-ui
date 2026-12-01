@@ -69,3 +69,5 @@ See [TSX markup design](docs/tsx-markup.md).
 
 The document schema is version 1, the PDF background importer loads the first page, and the editor does not perform electrical-rule checking or certify safe wiring. Validate connector pinouts and voltage before using drawings for physical work. Saved HTML includes application source and the drawing data; PDF template pages are rasterised into the document.
 - Select tool marquee: drag left-to-right to select enclosed objects, right-to-left for overlapping hit boxes. Shift extends/toggles selection. Group/Ungroup via right-click, Properties, or Ctrl/Cmd+G / Ctrl/Cmd+Shift+G. Groups are saved with the drawing and move together.
+
+- Hold the middle mouse button while dragging to pan temporarily, without switching tools. Use Table (U) to choose dimensions and drag a table onto the canvas. Double-click a cell to edit, drag the bottom-right handle to resize, and use Properties to insert/remove rows and columns, auto-fit, set colours and toggle individual borders.
