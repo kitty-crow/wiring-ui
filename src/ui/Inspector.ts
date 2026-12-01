@@ -123,7 +123,7 @@ export class Inspector {
     const selection=this.model.selection;
     const table=selection?.kind==='table'?this.model.project.tables?.find(item=>item.id===selection.id):undefined;
     if(!table||!selection)return;
-    selection.index=TableInspector.change(table,selection.index??0,key,target);this.record();this.render();
+    selection.index=TableInspector.change(table,selection.index??0,key,target);this.record();
   }
   private tableAction(action:string):void {
     const selection=this.model.selection;

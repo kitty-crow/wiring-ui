@@ -26,6 +26,7 @@ test('standard file and clipboard commands do not overlap drawing shortcuts', ()
   expect(press('r')).toBe('tool-rectangle');
   expect(press('e')).toBe('tool-ellipse');
   expect(press('a')).toBe('tool-triangle');
+  expect(press('u')).toBe('tool-table');
   expect(press('r',true)).toBe('rotate-cw');
   expect(press('R',true,true)).toBe('rotate-ccw');
   expect(press('e',true)).toBe('mirror-horizontal');

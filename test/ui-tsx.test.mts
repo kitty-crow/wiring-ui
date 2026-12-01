@@ -12,10 +12,10 @@ test('TSX shell exports every essential native DOM anchor and control',()=>{
   const html=render2Mkup(createElement(EditorShell));
   for(const id of ['app','workspace','editor-canvas','grid-canvas','inspector',
     'symbol-picker','character-palette','status','file-input','template-input',
-    'hover-add-pin','document-name','theme','snap','grid']) {
+    'hover-add-pin','table-setup','table-rows','table-columns','table-cell-editor','document-name','theme','snap','grid']) {
     expect(html).toContain('id="'+id+'"');
   }
-  for(const tool of ['select','wire','component','symbol','rectangle','ellipse',
+  for(const tool of ['select','wire','component','symbol','table','rectangle','ellipse',
     'triangle','polyline','polygon'])expect(html).toContain('data-tool="'+tool+'"');
   for(const command of ['undo','redo','open','new','html','json','shortcuts'])
     expect(html).toContain('data-command="'+command+'"');
@@ -80,7 +80,7 @@ test('TSX help, glyph palette and context menus expose class-owned DOM hooks',()
 test('drawing toolbar exposes descriptive SVG icons and accessible hover tooltips',()=>{
   const html=render2Mkup(createElement(EditorShell));
   const iconOnlyTools=[
-    'select','pan','wire','junction','component','text','rectangle','ellipse',
+    'select','pan','wire','junction','component','text','table','rectangle','ellipse',
     'triangle','line','polyline','polygon','symbol'
   ];
   const iconOnlyCommands=['pdf','remove-template','fit','shortcuts'];

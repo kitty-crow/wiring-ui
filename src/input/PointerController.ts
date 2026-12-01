@@ -51,6 +51,7 @@ export class PointerController {
   private down(event: PointerEvent): void {
     if (event.button!==0 && event.button!==1) return;
     if (event.button===0) this.canvas.focus();
+    if(event.button===1)event.preventDefault();
     const {screen,world}=this.pos(event);
     const hit=(this.tool==='select'?(this.tester.annotationAt(world)??this.tester.tableAt(world)):null)??this.tester.at(world,11/this.renderer.zoom);
     this.drag={hit,start:world,prior:world,screen,moved:false,originalRoute:[],groupIds:[],marquee:false};
