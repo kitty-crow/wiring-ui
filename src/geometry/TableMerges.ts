@@ -73,8 +73,8 @@ export function shiftMerges(table:DrawingTable,axis:'row'|'column',index:number,
   if(table.merges)table.merges=updated;
 }
 function shiftInsert(merge:CellMerge,startKey:'row'|'column',spanKey:'rowSpan'|'columnSpan',index:number,start:number,end:number):void {
-  if(index<=start)merge[startKey]++;
-  else if(index<end)merge[spanKey]++;
+  if(index<=start){merge[startKey]++;return;}
+  if(index<end)merge[spanKey]++;
 }
 function transferOwner(table:DrawingTable,merge:CellMerge,axis:'row'|'column'):void {
   const owner=table.cells[merge.row]?.[merge.column];
