@@ -14,9 +14,12 @@ export interface Shape { id: string; kind: ShapeKind; x: number; y: number; widt
 export interface SymbolInstance extends Point { id: string; kind: SymbolKind; scale: number; rotation: number; color: string; label: string; value?: string; terminals?: string[] }
 /** Embedded rasterised PDF or supplied image. No external resource URLs required. */
 export interface Background { data: string; opacity: number; x: number; y: number; width: number; height: number }
+export type CellEdge = 'top'|'right'|'bottom'|'left';
+export interface TableCell {text:string;fill:string;color:string;bold:boolean;borders:Record<CellEdge,boolean>}
+export interface DrawingTable extends Point {id:string;rows:number[];columns:number[];cells:TableCell[][];fontSize:number;lineColor:string;lineWidth:number}
 export interface ObjectGroup { id:string; ids:string[] }
-export interface Project { version: 1; name: string; width: number; height: number; components: Component[]; anchors: FreeAnchor[]; wires: Wire[]; annotations: Annotation[]; shapes: Shape[]; symbols: SymbolInstance[]; background: Background | null; groups?: ObjectGroup[] }
-export type Selection = { kind: 'component' | 'wire' | 'annotation' | 'shape' | 'waypoint' | 'anchor' | 'symbol' | 'all' | 'multi'; id: string; index?: number; ids?: string[] } | null;
+export interface Project { version: 1; name: string; width: number; height: number; components: Component[]; anchors: FreeAnchor[]; wires: Wire[]; annotations: Annotation[]; shapes: Shape[]; symbols: SymbolInstance[]; background: Background | null; groups?: ObjectGroup[]; tables?: DrawingTable[] }
+export type Selection = { kind: 'component' | 'wire' | 'annotation' | 'shape' | 'waypoint' | 'anchor' | 'symbol' | 'table' | 'all' | 'multi'; id: string; index?: number; ids?: string[] } | null;
 export const createId = (): string => {
   const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);
   return 'w'+Array.from(bytes,byte=>byte.toString(16).padStart(2,'0')).join('');

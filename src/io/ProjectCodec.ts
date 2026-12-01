@@ -18,6 +18,9 @@ const wire=(value:unknown):boolean=>object(value)&&str(value.id,120)&&str(value.
 const annotation=(value:unknown):boolean=>object(value)&&str(value.id,120)&&str(value.text,20000)&&num(value.x)&&num(value.y)&&num(value.size)&&str(value.font,100)&&str(value.color,120)&&typeof value.bold==='boolean';
 const shape=(value:unknown):boolean=>object(value)&&str(value.id,120)&&shapeKind(value.kind)&&num(value.x)&&num(value.y)&&num(value.width)&&num(value.height)&&str(value.color,120)&&str(value.fill,120)&&num(value.stroke)&&dash(value.dash)&&(value.points===undefined||all(value.points,point));
 const symbol=(value:unknown):boolean=>object(value)&&str(value.id,120)&&symbolKind(value.kind)&&num(value.x)&&num(value.y)&&num(value.scale)&&num(value.rotation)&&str(value.color,120)&&str(value.label,400)&&(value.value===undefined||str(value.value,400))&&(value.terminals===undefined||(Array.isArray(value.terminals)&&all(value.terminals,v=>str(v,120))&&value.terminals.length===SymbolGeometry.count(value.kind as SymbolKind)));
+const cell=(value:unknown):boolean=>object(value)&&str(value.text,20000)&&str(value.fill,120)&&str(value.color,120)&&typeof value.bold==='boolean'&&object(value.borders)&&['top','right','bottom','left'].every(edge=>typeof (value.borders as Record<string,unknown>)[edge]==='boolean');
+const axis=(value:unknown):value is number[]=>Array.isArray(value)&&value.length>=1&&value.length<=100&&value.every(v=>num(v)&&v>=16)&&value.reduce((s:number,v:number)=>s+v,0)<=100000.001;
+const table=(value:unknown):boolean=>object(value)&&str(value.id,120)&&num(value.x)&&num(value.y)&&axis(value.rows)&&axis(value.columns)&&Array.isArray(value.cells)&&value.cells.length===value.rows.length&&value.cells.every(row=>Array.isArray(row)&&row.length===(value.columns as number[]).length&&row.every(cell))&&num(value.fontSize)&&value.fontSize>=4&&value.fontSize<=200&&str(value.lineColor,120)&&num(value.lineWidth)&&value.lineWidth>=0&&value.lineWidth<=20;
 const background=(value:unknown):boolean=>value===null||(object(value)&&str(value.data,30_000_000)&&value.data.startsWith('data:image/')&&num(value.opacity)&&num(value.x)&&num(value.y)&&num(value.width)&&num(value.height));
 
 /** Schema gate for both projects and downloaded HTML. Reject malformed and remote assets. */
@@ -32,6 +35,7 @@ export class ProjectCodec {
     if(parsed.anchors===undefined)parsed.anchors=[];
     if(parsed.symbols===undefined)parsed.symbols=[];
     if(!all(parsed.anchors,anchor)||!all(parsed.symbols,symbol)||!background(parsed.background))throw new Error('Invalid anchors, symbols or template');
+    if(parsed.tables!==undefined&&!all(parsed.tables,table))throw Error('Invalid drawing tables');
     const project=parsed as unknown as Project;
     SymbolGeometry.ensure(project);
     const allIds=project.components.flatMap(item=>item.pins.map(pin=>pin.id))
@@ -40,7 +44,7 @@ export class ProjectCodec {
     const ids=new Set(allIds);
     if(project.wires.some(item=>!ids.has(item.from)||!ids.has(item.to)))throw new Error('Cable references a missing anchor');
     if(ids.size!==allIds.length)throw new Error('Duplicate terminal/anchor IDs');
-    const objects=new Set([...project.components,...project.anchors,...project.wires,...project.shapes,...project.annotations,...project.symbols].map(item=>item.id));
+    const objects=new Set([...project.components,...project.anchors,...project.wires,...project.shapes,...project.annotations,...project.symbols,...(project.tables??[])].map(item=>item.id));
     const groupMembers=new Set<string>();
     if(parsed.groups!==undefined&&!all(parsed.groups,value=>object(value)&&str(value.id,120)&&all(value.ids,id=>str(id,120))))throw Error('Invalid groups');
     for(const group of project.groups??[]){

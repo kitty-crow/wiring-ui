@@ -8,22 +8,25 @@ import { marqueeIds } from '../geometry/SelectionGeometry';
 import { SymbolLibrary } from '../symbols/SymbolLibrary';
 import { SymbolGeometry } from '../symbols/SymbolGeometry';
 import { SymbolPlacement } from './SymbolPlacement';
+import {createTable,resizeTable,tableSize} from '../geometry/TableGeometry';
 import { shapeBounds, type DragShapeKind } from '../geometry/ShapeDrawingGeometry';
-export type Tool = 'select' | 'pan' | 'wire' | 'component' | 'text' | 'rectangle' | 'ellipse' | 'triangle' | 'line' | 'polyline' | 'polygon' | 'symbol' | 'junction';
-type Drag = { hit: Hit | null; start: Point; prior: Point; screen: Point; moved: boolean; originalRoute: Point[]; groupIds: string[]; marquee: boolean; pan?:boolean; extend?:boolean; text?:boolean; drawing?: DragShapeKind };
+export type Tool = 'select' | 'pan' | 'wire' | 'component' | 'text' | 'table' | 'rectangle' | 'ellipse' | 'triangle' | 'line' | 'polyline' | 'polygon' | 'symbol' | 'junction';
+type Drag = { hit: Hit | null; start: Point; prior: Point; screen: Point; moved: boolean; originalRoute: Point[]; groupIds: string[]; marquee: boolean; pan?:boolean; tableDrawing?:boolean; tableResize?:string; extend?:boolean; text?:boolean; drawing?: DragShapeKind };
 
 /** Pointer input: moving components never modifies endpoint IDs; wire routes follow them. */
 export class PointerController {
   public tool: Tool = 'select';
   public symbol: SymbolKind = 'resistor';
   public snap = true;
+  public tableRows=3;
+  public tableColumns=3;
   private readonly tester: HitTester;
   private readonly router: WireRouter;
   private readonly paths: PathDrawing;
   private readonly placement:SymbolPlacement;
   private drag: Drag | null = null;
   private pending: string | null = null;
-  public constructor(private readonly canvas: HTMLCanvasElement, private readonly model: ProjectModel, private readonly renderer: CanvasRenderer, private readonly commit: () => void, private readonly editAnnotation:(point:Point,id?:string)=>void) {
+  public constructor(private readonly canvas: HTMLCanvasElement, private readonly model: ProjectModel, private readonly renderer: CanvasRenderer, private readonly commit: () => void, private readonly editAnnotation:(point:Point,id?:string)=>void,private readonly editCell:(id:string,index:number)=>void,private readonly tableCreated:()=>void) {
     this.tester=new HitTester(model);this.router=new WireRouter(model);
     this.paths=new PathDrawing(model,commit);
     this.placement=new SymbolPlacement(model);
@@ -49,12 +52,14 @@ export class PointerController {
     if (event.button!==0 && event.button!==1) return;
     if (event.button===0) this.canvas.focus();
     const {screen,world}=this.pos(event);
-    const hit=(this.tool==='select'?this.tester.annotationAt(world):null)??this.tester.at(world,11/this.renderer.zoom);
+    const hit=(this.tool==='select'?(this.tester.annotationAt(world)??this.tester.tableAt(world)):null)??this.tester.at(world,11/this.renderer.zoom);
     this.drag={hit,start:world,prior:world,screen,moved:false,originalRoute:[],groupIds:[],marquee:false};
     this.canvas.setPointerCapture(event.pointerId);
     if (event.button===1||this.tool==='pan') {
       event.preventDefault();this.drag.pan=true;this.canvas.style.cursor='grabbing';return;
     }
+    if(this.tool==='table'){this.drag.tableDrawing=true;this.renderer.marquee={start:world,end:world};this.renderer.invalidate();return;}
+    if(this.tool==='select'&&this.beginTableResize(world))return;
     if (this.tool==='wire') {this.wireClick(world,hit);this.drag=null;return;}
     if (this.tool==='junction') {this.joinAt(world,hit);this.drag=null;return;}
     if (this.tool==='component') {this.model.addComponent(this.grid(world));this.commit();this.drag=null;return;}
@@ -79,6 +84,27 @@ export class PointerController {
     const wire=hit?.kind==='segment'?this.model.project.wires.find(item=>item.id===hit.id):undefined;
     if (wire&&this.drag)this.drag.originalRoute=this.router.path(wire);
     this.beginSelection(hit,event.shiftKey,world);
+  }
+  private beginTableResize(world:Point):boolean {
+    const selection=this.model.selection;
+    const table=selection?.kind==='table'?this.model.project.tables?.find(item=>item.id===selection.id):undefined;
+    if(!table||!this.drag)return false;
+    const size=tableSize(table),radius=10/this.renderer.zoom;
+    if(Math.abs(world.x-table.x-size.width)>radius||Math.abs(world.y-table.y-size.height)>radius)return false;
+    this.drag.tableResize=table.id;return true;
+  }
+  private updateTableResize(id:string,world:Point):void {
+    const table=this.model.project.tables?.find(item=>item.id===id);
+    if(!table)return;
+    resizeTable(table,world.x-table.x,world.y-table.y);this.model.changed();
+  }
+  private finishTable(start:Point,end:Point,moved:boolean):void {
+    const a=this.grid(start),b=this.grid(end);
+    const point=moved?{x:Math.min(a.x,b.x),y:Math.min(a.y,b.y)}:a;
+    const table=createTable(point,this.tableRows,this.tableColumns,moved?Math.abs(b.x-a.x):undefined,moved?Math.abs(b.y-a.y):undefined);
+    (this.model.project.tables??=[]).push(table);
+    this.model.selection={kind:'table',id:table.id,index:0};
+    this.renderer.marquee=null;this.commit();this.tableCreated();
   }
   /** Empty-space drag begins a marquee; Shift-click extends the object set. */
   private beginSelection(hit:Hit|null,extend:boolean,point:Point):void {
@@ -157,6 +183,8 @@ export class PointerController {
     drag.moved=drag.moved||Math.hypot(screen.x-drag.screen.x,screen.y-drag.screen.y)>2;
     if (event.buttons===0) return;
     if (drag.pan) {this.renderer.offset.x+=screen.x-drag.screen.x;this.renderer.offset.y+=screen.y-drag.screen.y;drag.screen=screen;drag.prior=world;this.renderer.invalidate();return;}
+    if(drag.tableDrawing){this.renderer.marquee={start:drag.start,end:world};this.renderer.invalidate();return;}
+    if(drag.tableResize){this.updateTableResize(drag.tableResize,world);return;}
     if(drag.text)return;
     if(drag.drawing) {this.resizeShape(drag,world,event.shiftKey);drag.prior=world;return;}
     if(drag.marquee) {this.renderer.marquee={start:drag.start,end:world};this.renderer.invalidate();return;}
@@ -174,6 +202,8 @@ export class PointerController {
     const wire=this.model.project.wires.find(item=>item.id===hit.id);
     if (hit.kind==='waypoint' && wire && hit.index!==undefined) this.shiftPoint(wire,hit.index,dx,dy);
     if (hit.kind==='segment' && wire) this.slideSegment(wire,hit.index??0,drag,world);
+    const table=this.model.project.tables?.find(item=>item.id===hit.id);
+    if(hit.kind==='table'&&table){table.x+=dx;table.y+=dy;}
     const annotation=this.model.project.annotations.find(item=>item.id===hit.id);
     if (hit.kind==='annotation'&&annotation) {annotation.x+=dx;annotation.y+=dy;}
     const symbol=this.model.project.symbols.find(item=>item.id===hit.id);
@@ -200,6 +230,8 @@ export class PointerController {
     this.drag=null;
     if (this.canvas.hasPointerCapture(event.pointerId))this.canvas.releasePointerCapture(event.pointerId);
     if(drag?.pan){this.canvas.style.cursor='';return;}
+    if(drag?.tableDrawing){this.finishTable(drag.start,this.pos(event).world,drag.moved);return;}
+    if(drag?.tableResize){this.commit();return;}
     if(drag?.text){this.editAnnotation(this.grid(drag.start),this.tester.annotationAt(drag.start)?.id);return;}
     if(drag?.marquee) {this.completeMarquee(drag,this.pos(event).world);return;}
     if(drag&&!drag.moved&&!drag.extend&&drag.groupIds.length>1&&drag.hit)this.model.selectObjects([drag.hit.id]);
@@ -255,6 +287,8 @@ export class PointerController {
     const world=this.pos(event).world;
     const note=this.tool==='select'?this.tester.annotationAt(world):null;
     if(note){this.editAnnotation(world,note.id);return;}
+    const table=this.tool==='select'?this.tester.tableAt(world):null;
+    if(table){this.editCell(table.id,table.index??0);return;}
     const hit=this.tester.at(world,12/this.renderer.zoom);
     if (hit?.kind!=='segment') return;
     const wire=this.model.project.wires.find(item=>item.id===hit.id);

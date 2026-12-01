@@ -3,8 +3,9 @@ import { ProjectModel } from '../model/ProjectModel';
 import { WireRouter } from '../geometry/WireRouter';
 import { SymbolGeometry } from '../symbols/SymbolGeometry';
 import { ComponentGeometry } from '../geometry/ComponentGeometry';
+import {cellAt} from '../geometry/TableGeometry';
 
-export type Hit = { kind: 'pin' | 'component' | 'wire' | 'waypoint' | 'anchor' | 'annotation' | 'shape' | 'symbol' | 'segment'; id: string; index?: number };
+export type Hit = { kind: 'pin' | 'component' | 'wire' | 'waypoint' | 'anchor' | 'annotation' | 'shape' | 'symbol' | 'table' | 'segment'; id: string; index?: number };
 /** Deterministic hit testing, independent of UI and input devices. */
 export class HitTester {
   private readonly router: WireRouter;
@@ -13,6 +14,13 @@ export class HitTester {
     for (const note of [...this.model.project.annotations].reverse()) {
       const lines=note.text.split('\n');const max=Math.max(...lines.map(line=>line.length));
       if (point.x>=note.x-5 && point.x<=note.x+max*note.size*.75 && point.y>=note.y-note.size && point.y<=note.y+lines.length*note.size*1.4) return {kind:'annotation',id:note.id};
+    }
+    return null;
+  }
+  public tableAt(point:Point):Hit|null {
+    for(const table of [...(this.model.project.tables??[])].reverse()){
+      const index=cellAt(table,point);
+      if(index!==null)return {kind:'table',id:table.id,index};
     }
     return null;
   }
@@ -44,7 +52,7 @@ export class HitTester {
     for (const symbol of [...this.model.project.symbols].reverse()) {
       if (pointDistance(symbol,point)<38*symbol.scale) return {kind:'symbol',id:symbol.id};
     }
-    const note=this.annotationAt(point);
+    const note=this.annotationAt(point)??this.tableAt(point);
     if(note)return note;
     for (const shape of [...this.model.project.shapes].reverse()) {
       const minX=Math.min(shape.x,shape.x+shape.width);const maxX=Math.max(shape.x,shape.x+shape.width);

@@ -1,8 +1,8 @@
 import { createId, type Point, type Project } from './types';
 import { ProjectModel } from './ProjectModel';
 
-type Items = Pick<Project, 'components' | 'anchors' | 'wires' | 'annotations' | 'shapes' | 'symbols'> & {groups:NonNullable<Project['groups']>};
-const empty = (): Items => ({ components: [], anchors: [], wires: [], annotations: [], shapes: [], symbols: [], groups:[] });
+type Items = Pick<Project, 'components' | 'anchors' | 'wires' | 'annotations' | 'shapes' | 'symbols'> & {groups:NonNullable<Project['groups']>;tables:NonNullable<Project['tables']>};
+const empty = (): Items => ({ components: [], anchors: [], wires: [], annotations: [], shapes: [], symbols: [], groups:[], tables:[] });
 const shifted = (point: Point, distance: number): void => { point.x += distance; point.y += distance; };
 
 /** In-memory drawing clipboard: portable copies have no references to original component IDs. */
@@ -20,6 +20,7 @@ export class ClipboardService {
     items.anchors=structuredClone(project.anchors.filter(item=>chosen.has(item.id)));
     items.annotations=structuredClone(project.annotations.filter(item=>chosen.has(item.id)));
     items.shapes=structuredClone(project.shapes.filter(item=>chosen.has(item.id)));
+    items.tables=structuredClone((project.tables??[]).filter(item=>chosen.has(item.id)));
     items.symbols=structuredClone(project.symbols.filter(item=>chosen.has(item.id)));
     const terminals=new Set([...items.components.flatMap(item=>item.pins.map(pin=>pin.id)),...items.symbols.flatMap(item=>item.terminals??[]),...items.anchors.map(item=>item.id)]);
     items.wires=structuredClone(project.wires.filter(wire=>chosen.has(wire.id)||(terminals.has(wire.from)&&terminals.has(wire.to))));
@@ -83,7 +84,9 @@ export class ClipboardService {
     for (const note of data.annotations) { note.id = newId(note.id); shifted(note, distance); }
     for (const symbol of data.symbols) { symbol.id = newId(symbol.id); shifted(symbol, distance); if(symbol.terminals)symbol.terminals=symbol.terminals.map(newId); }
     for (const shape of data.shapes) { shape.id = newId(shape.id); shifted(shape, distance); shape.points?.forEach(vertex=>shifted(vertex,distance)); }
+    for(const table of data.tables){table.id=newId(table.id);shifted(table,distance);}
     const project = this.model.project;
+    project.tables=[...(project.tables??[]),...data.tables];
     project.components.push(...data.components);
     project.anchors.push(...data.anchors);
     project.wires.push(...data.wires);
@@ -91,15 +94,15 @@ export class ClipboardService {
     project.shapes.push(...data.shapes);
     project.symbols.push(...data.symbols);
     if(data.groups.length)project.groups=[...(project.groups??[]),...data.groups.map(group=>({id:createId(),ids:group.ids.map(newId)}))];
-    const candidates=[...data.components,...data.wires,...data.annotations,...data.shapes,...data.symbols,...data.anchors].map(item=>item.id);
-    const singleWire=source.wires.length===1&&!source.components.length&&!source.shapes.length&&!source.annotations.length&&!source.symbols.length&&!source.groups.length;
+    const candidates=[...data.components,...data.wires,...data.annotations,...data.shapes,...data.symbols,...data.anchors,...data.tables].map(item=>item.id);
+    const singleWire=source.wires.length===1&&!source.components.length&&!source.shapes.length&&!source.annotations.length&&!source.symbols.length&&!source.groups.length&&!source.tables.length;
     this.model.selectObjects(singleWire?data.wires.map(wire=>wire.id):candidates);
     return true;
   }
   public selectAll(): boolean {
     const project = this.model.project;
     const total = project.components.length + project.wires.length + project.anchors.length +
-      project.annotations.length + project.shapes.length + project.symbols.length;
+      project.annotations.length + project.shapes.length + project.symbols.length+(project.tables?.length??0);
     if (total === 0) return false;
     this.model.selection = { kind: 'all', id: '*' };
     this.model.changed();

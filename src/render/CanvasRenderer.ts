@@ -7,6 +7,7 @@ import { CrossoverPainter } from './CrossoverPainter';
 import { strokeWire } from './WireStroke';
 import { ComponentGeometry } from '../geometry/ComponentGeometry';
 import { objectBounds } from '../geometry/SelectionGeometry';
+import {drawTable} from './TablePainter';
 
 export class CanvasRenderer {
   public zoom = 1;
@@ -86,6 +87,7 @@ export class CanvasRenderer {
       if (this.model.isSelected(anchor.id)) {ctx.strokeStyle='#2563eb';ctx.strokeRect(anchor.x-9,anchor.y-9,18,18);}
       ctx.restore();
     }
+    for(const table of this.model.project.tables??[])drawTable(ctx,table,this.model.selection?.kind==='table'&&this.model.selection.id===table.id,this.model.selection?.index,this.zoom);
     for (const note of this.model.project.annotations) {
       if(note.id===this.editingAnnotationId)continue;
       ctx.fillStyle = note.color; ctx.font = (note.bold ? 'bold ' : '') + note.size + 'px ' + note.font;

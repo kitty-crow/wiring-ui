@@ -40,7 +40,7 @@ export class ProjectModel {
   }
   public objectIds():string[] {
     const p=this.state;
-    return [...p.components,...p.wires,...p.annotations,...p.shapes,...p.symbols,...p.anchors].map(item=>item.id);
+    return [...p.components,...p.wires,...p.annotations,...p.shapes,...p.symbols,...p.anchors,...(p.tables??[])].map(item=>item.id);
   }
   public kindOf(id:string):NonNullable<Selection>['kind']|undefined {
     const p=this.state;
@@ -50,6 +50,7 @@ export class ProjectModel {
     if(p.shapes.some(item=>item.id===id))return 'shape';
     if(p.symbols.some(item=>item.id===id))return 'symbol';
     if(p.anchors.some(item=>item.id===id))return 'anchor';
+    if(p.tables?.some(item=>item.id===id))return 'table';
     return undefined;
   }
   public groupMembers(id:string):string[] {
@@ -110,8 +111,9 @@ export class ProjectModel {
     for(const anchor of anchors)terminals.add(anchor.id);
     const shapes=p.shapes.filter(item=>chosen.has(item.id));
     const notes=p.annotations.filter(item=>chosen.has(item.id));
+    const tables=(p.tables??[]).filter(item=>chosen.has(item.id));
     const move=(point:Point):void=>{point.x+=dx;point.y+=dy;};
-    [...components,...symbols,...anchors,...shapes,...notes].forEach(move);
+    [...components,...symbols,...anchors,...shapes,...notes,...tables].forEach(move);
     for(const shape of shapes)shape.points?.forEach(move);
     for(const wire of p.wires){
       if(chosen.has(wire.id)||(terminals.has(wire.from)&&terminals.has(wire.to)))wire.points.forEach(move);
@@ -186,17 +188,19 @@ export class ProjectModel {
       this.state.symbols=this.state.symbols.filter(item=>!removed.has(item.id));
       this.state.shapes=this.state.shapes.filter(item=>!removed.has(item.id));
       this.state.annotations=this.state.annotations.filter(item=>!removed.has(item.id));
+      this.state.tables=(this.state.tables??[]).filter(item=>!removed.has(item.id));
       for(const anchor of [...this.state.anchors].filter(item=>removed.has(item.id)))this.disconnectAnchor(anchor.id);
     }
     if (selected.kind === 'all') {
       this.state.components = []; this.state.anchors = []; this.state.wires = [];
-      this.state.annotations = []; this.state.shapes = []; this.state.symbols = []; this.state.groups=[];
+      this.state.annotations = []; this.state.shapes = []; this.state.symbols = []; this.state.groups=[];this.state.tables=[];
     }
     if (selected.kind === 'wire') this.state.wires = this.state.wires.filter(item => item.id !== id);
     if (selected.kind === 'waypoint' && selected.index !== undefined) {
       this.state.wires.find(item => item.id === id)?.points.splice(selected.index, 1);
     }
     if (selected.kind === 'annotation') this.state.annotations = this.state.annotations.filter(item => item.id !== id);
+    if (selected.kind === 'table') this.state.tables=(this.state.tables??[]).filter(item=>item.id!==id);
     if (selected.kind === 'shape') this.state.shapes = this.state.shapes.filter(item => item.id !== id);
     if (selected.kind === 'symbol') {
       const symbol=this.state.symbols.find(item=>item.id===id);
