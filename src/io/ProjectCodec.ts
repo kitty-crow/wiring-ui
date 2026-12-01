@@ -40,6 +40,13 @@ export class ProjectCodec {
     const ids=new Set(allIds);
     if(project.wires.some(item=>!ids.has(item.from)||!ids.has(item.to)))throw new Error('Cable references a missing anchor');
     if(ids.size!==allIds.length)throw new Error('Duplicate terminal/anchor IDs');
+    const objects=new Set([...project.components,...project.anchors,...project.wires,...project.shapes,...project.annotations,...project.symbols].map(item=>item.id));
+    const groupMembers=new Set<string>();
+    if(parsed.groups!==undefined&&!all(parsed.groups,value=>object(value)&&str(value.id,120)&&all(value.ids,id=>str(id,120))))throw Error('Invalid groups');
+    for(const group of project.groups??[]){
+      if(group.ids.length<2||group.ids.some(id=>!objects.has(id)||groupMembers.has(id))||new Set(group.ids).size!==group.ids.length)throw Error('Invalid group membership');
+      for(const id of group.ids)groupMembers.add(id);
+    }
     return project;
   }
   public encode(project:Project):string{return JSON.stringify(project,null,2);}

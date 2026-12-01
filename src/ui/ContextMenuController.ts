@@ -8,7 +8,7 @@ import type { Point } from '../model/types';
 
 export type ContextAction = 'remove-bend' | 'add-bend' | 'split-wire' | 'reset-route' |
   'disconnect-start' | 'disconnect-end' | 'add-terminal' | 'copy' |
-  'cut' | 'paste' | 'duplicate' | 'delete' | 'disconnect-terminal';
+  'cut' | 'paste' | 'duplicate' | 'delete' | 'disconnect-terminal' | 'group' | 'ungroup';
 type Option = Readonly<{ action: ContextAction; label: string }>;
 const option = (action: ContextAction, label: string): Option => ({ action, label });
 
@@ -43,19 +43,20 @@ export class ContextMenuController {
   public hide(): void { this.root.hidden = true; }
   public showSelection(): void {
     const rect = this.canvas.getBoundingClientRect();
-    this.showAt(rect.left + Math.min(rect.width - 10, rect.width / 2), rect.top + Math.min(rect.height - 10, rect.height / 2));
+    this.showAt(rect.left + Math.min(rect.width - 10, rect.width / 2), rect.top + Math.min(rect.height - 10, rect.height / 2),true);
   }
   private show(event: MouseEvent): void {
     event.preventDefault();
     this.showAt(event.clientX, event.clientY);
   }
-  private showAt(clientX: number, clientY: number): void {
+  private showAt(clientX: number, clientY: number,preserve=false): void {
     const rect = this.canvas.getBoundingClientRect();
     this.point = this.renderer.toWorld(clientX - rect.left, clientY - rect.top);
     const hit = this.tester.at(this.point, 12 / this.renderer.zoom);
-    this.model.selection = this.asSelection(hit);
-    this.model.changed();
-    const entries = this.options(hit);
+    const multiple=this.model.selectedIds().length>1;
+    const keep=multiple&&(preserve||!hit||this.model.isSelected(hit.id));
+    if(!keep)this.selectHit(hit);
+    const entries=this.model.selectedIds().length>1?this.groupOptions():this.options(hit);
     replaceChildrenWithReact(this.root, createElement(ContextMenuView,{entries}));
     this.root.hidden = false;
     const width = this.root.offsetWidth;
@@ -63,6 +64,18 @@ export class ContextMenuController {
     this.root.style.left = Math.max(5, Math.min(clientX, window.innerWidth - width - 5)) + 'px';
     this.root.style.top = Math.max(5, Math.min(clientY, window.innerHeight - height - 5)) + 'px';
     this.root.querySelector('button')?.focus();
+  }
+  private selectHit(hit:Hit|null):void {
+    const members=hit?this.model.groupMembers(hit.id):[];
+    if(members.length>1){this.model.selectObjects(members);return;}
+    this.model.selection=this.asSelection(hit);this.model.changed();
+  }
+  private groupOptions():Option[] {
+    return [
+      ...(this.model.canGroup()?[option('group','Group')]:[]),
+      ...(this.model.canUngroup()?[option('ungroup','Ungroup')]:[]),
+      option('copy','Copy'),option('cut','Cut'),option('duplicate','Duplicate'),option('delete','Delete')
+    ];
   }
   private asSelection(hit: Hit | null): NonNullable<ProjectModel['selection']> | null {
     if (!hit) return null;
@@ -106,7 +119,7 @@ export class ContextMenuController {
     const valid: readonly ContextAction[] = [
       'remove-bend', 'add-bend', 'split-wire', 'reset-route', 'disconnect-start',
       'disconnect-end', 'add-terminal', 'copy', 'cut', 'paste', 'duplicate', 'delete',
-      'disconnect-terminal'
+      'disconnect-terminal','group','ungroup'
     ];
     if (!name || !valid.includes(name as ContextAction)) return;
     this.perform(name as ContextAction, this.point);

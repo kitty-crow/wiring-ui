@@ -34,6 +34,7 @@ export class EditorCommands {
     if (command === 'macro-play') { this.playMacro(); return; }
     if (this.recording && !this.replaying && this.isRecordable(command)) this.macro.push(command);
     if (command === 'undo' || command === 'redo') { this.restore(command); return; }
+    if(command==='group'||command==='ungroup'){this.recordWhen(command==='group'?this.model.groupSelected():this.model.ungroupSelected());return;}
     if (command === 'copy') { this.clipboard.copy(); return; }
     if (command === 'select-all') { this.clipboard.selectAll(); return; }
     if (command === 'cut') { this.recordWhen(this.clipboard.cut()); return; }
@@ -45,6 +46,7 @@ export class EditorCommands {
     this.external(command);
   }
   public menu(action: ContextAction, point: Point): void {
+    if (action==='group'||action==='ungroup'){this.run(action);return;}
     if (action === 'copy' || action === 'cut' || action === 'paste' ||
         action === 'duplicate' || action === 'delete') {
       this.run(action);
@@ -111,7 +113,7 @@ export class EditorCommands {
     const ids=group.length>1&&hover&&group.includes(hover)?group:
       hover?[hover]:selected;
     if(ids.length===0)return;
-    this.model.selectComponents(ids);
+    if(this.model.selection?.kind!=='multi')this.model.selectComponents(ids);
     if(this.model.transformComponents(command,ids))this.record();
   }
   private nudge(command: EditorCommand, event?: KeyboardEvent): void {

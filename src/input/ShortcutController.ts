@@ -1,7 +1,7 @@
 /** Single dispatcher for desktop shortcuts, shared by Windows, Linux and macOS. */
 export type EditorCommand =
   | 'undo' | 'redo' | 'copy' | 'cut' | 'paste' | 'duplicate' | 'delete' | 'select-all'
-  | 'save' | 'save-as' | 'open' | 'new' | 'print' | 'fit' | 'escape'
+  | 'group' | 'ungroup' | 'save' | 'save-as' | 'open' | 'new' | 'print' | 'fit' | 'escape'
   | 'tool-select' | 'tool-pan' | 'tool-wire' | 'tool-component' | 'tool-junction'
   | 'tool-text' | 'tool-symbol' | 'tool-rectangle' | 'tool-ellipse' | 'tool-triangle' | 'tool-line' | 'tool-polyline' | 'tool-polygon'
   | 'grid' | 'shortcuts' | 'nudge-up' | 'nudge-down' | 'nudge-left' | 'nudge-right'
@@ -24,6 +24,7 @@ export class ShortcutController {
         case 'x': return event.shiftKey ? null : 'cut';
         case 'v': return event.shiftKey ? null : 'paste';
         case 'd': return event.shiftKey ? null : 'duplicate';
+        case 'g': return event.shiftKey?'ungroup':'group';
         case 'a': return event.shiftKey ? null : 'select-all';
         case 's': return event.shiftKey ? 'save-as' : 'save';
         case 'o': return event.shiftKey ? null : 'open';

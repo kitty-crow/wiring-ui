@@ -9,7 +9,7 @@ export class ProjectModel {
   public constructor(initial: Project, private readonly onChange: () => void) { SymbolGeometry.ensure(initial); this.state = initial; }
   public get project(): Project { return this.state; }
   public set(project: Project): void { SymbolGeometry.ensure(project); this.state = project; this.selection = null; this.changed(); }
-  public changed(): void { this.onChange(); }
+  public changed(): void { this.cleanGroups(); this.onChange(); }
   public component(id: string): Component | undefined { return this.state.components.find(item => item.id === id); }
   public pin(id: string): { component: Component; pin: Pin; index: number } | null {
     for (const component of this.state.components) {
@@ -37,6 +37,87 @@ export class ProjectModel {
   public addWire(from: string, to: string): Wire {
     const wire: Wire = { id: createId(), from, to, points: [], color: '#1479af', dash: 'solid', width: 2.5, label: '' };
     this.state.wires.push(wire); this.selection = { kind: 'wire', id: wire.id }; this.changed(); return wire;
+  }
+  public objectIds():string[] {
+    const p=this.state;
+    return [...p.components,...p.wires,...p.annotations,...p.shapes,...p.symbols,...p.anchors].map(item=>item.id);
+  }
+  public kindOf(id:string):NonNullable<Selection>['kind']|undefined {
+    const p=this.state;
+    if(p.components.some(item=>item.id===id))return 'component';
+    if(p.wires.some(item=>item.id===id))return 'wire';
+    if(p.annotations.some(item=>item.id===id))return 'annotation';
+    if(p.shapes.some(item=>item.id===id))return 'shape';
+    if(p.symbols.some(item=>item.id===id))return 'symbol';
+    if(p.anchors.some(item=>item.id===id))return 'anchor';
+    return undefined;
+  }
+  public groupMembers(id:string):string[] {
+    return this.state.groups?.find(group=>group.ids.includes(id))?.ids??[id];
+  }
+  public selectedIds():string[] {
+    const s=this.selection;
+    return s?.kind==='all'?this.objectIds():s?.kind==='multi'?(s.ids??[]):s?[s.id]:[];
+  }
+  public isSelected(id:string):boolean {return this.selectedIds().includes(id);}
+  public selectObjects(ids:readonly string[],expand=true):void {
+    const present=new Set(this.objectIds());
+    const chosen=[...new Set(expand?ids.flatMap(id=>this.groupMembers(id)):ids)].filter(id=>present.has(id));
+    const first=chosen[0];
+    const kind=first?this.kindOf(first):undefined;
+    this.selection=chosen.length>1?{kind:'multi',id:'group',ids:chosen}:first&&kind?{kind,id:first}:null;
+    this.changed();
+  }
+  public canGroup():boolean {
+    const ids=this.selectedIds();
+    return ids.length>1&&!this.state.groups?.some(group=>group.ids.length===ids.length&&group.ids.every(id=>ids.includes(id)));
+  }
+  public canUngroup():boolean {
+    const ids=this.selectedIds();
+    return Boolean(this.state.groups?.some(group=>group.ids.some(id=>ids.includes(id))));
+  }
+  public groupSelected():boolean {
+    if(!this.canGroup())return false;
+    const ids=[...new Set(this.selectedIds().flatMap(id=>this.groupMembers(id)))];
+    this.state.groups=[...(this.state.groups??[]).filter(group=>!group.ids.some(id=>ids.includes(id))),{id:createId(),ids}];
+    this.selectObjects(ids);
+    return true;
+  }
+  public ungroupSelected():boolean {
+    if(!this.canUngroup())return false;
+    const ids=this.selectedIds();
+    this.state.groups=(this.state.groups??[]).filter(group=>!group.ids.some(id=>ids.includes(id)));
+    this.selectObjects(ids,false);
+    return true;
+  }
+  private cleanGroups():void {
+    if(!this.state.groups)return;
+    const present=new Set(this.objectIds());
+    this.state.groups=this.state.groups.map(group=>({...group,ids:group.ids.filter(id=>present.has(id))})).filter(group=>group.ids.length>1);
+  }
+  /** Move selected objects without breaking attached cable endpoints. */
+  public moveObjects(ids:readonly string[],dx:number,dy:number):boolean {
+    const chosen=new Set(ids);
+    const p=this.state;
+    const components=p.components.filter(item=>chosen.has(item.id));
+    const symbols=p.symbols.filter(item=>chosen.has(item.id));
+    const terminals=new Set([...components.flatMap(item=>item.pins.map(pin=>pin.id)),...symbols.flatMap(item=>item.terminals??[])]);
+    const wires=p.wires.filter(item=>chosen.has(item.id));
+    for(const wire of wires)for(const end of [wire.from,wire.to]){
+      if(p.anchors.some(anchor=>anchor.id===end))chosen.add(end);
+    }
+    const anchors=p.anchors.filter(item=>chosen.has(item.id));
+    for(const anchor of anchors)terminals.add(anchor.id);
+    const shapes=p.shapes.filter(item=>chosen.has(item.id));
+    const notes=p.annotations.filter(item=>chosen.has(item.id));
+    const move=(point:Point):void=>{point.x+=dx;point.y+=dy;};
+    [...components,...symbols,...anchors,...shapes,...notes].forEach(move);
+    for(const shape of shapes)shape.points?.forEach(move);
+    for(const wire of p.wires){
+      if(chosen.has(wire.id)||(terminals.has(wire.from)&&terminals.has(wire.to)))wire.points.forEach(move);
+    }
+    this.changed();
+    return chosen.size>0;
   }
   /** Selection is a set of stable component IDs rather than a bounding rectangle. */
   public selectedComponents():Component[] {
@@ -98,12 +179,18 @@ export class ProjectModel {
     if (selected.kind === 'multi') {
       const removed=new Set(selected.ids??[]);
       const components=this.state.components.filter(item=>removed.has(item.id));
-      this.detachPins(components.flatMap(item=>item.pins.map(pin=>pin.id)));
+      this.state.wires=this.state.wires.filter(item=>!removed.has(item.id));
+      const symbols=this.state.symbols.filter(item=>removed.has(item.id));
+      this.detachPins([...components.flatMap(item=>item.pins.map(pin=>pin.id)),...symbols.flatMap(item=>item.terminals??[])]);
       this.state.components=this.state.components.filter(item=>!removed.has(item.id));
+      this.state.symbols=this.state.symbols.filter(item=>!removed.has(item.id));
+      this.state.shapes=this.state.shapes.filter(item=>!removed.has(item.id));
+      this.state.annotations=this.state.annotations.filter(item=>!removed.has(item.id));
+      for(const anchor of [...this.state.anchors].filter(item=>removed.has(item.id)))this.disconnectAnchor(anchor.id);
     }
     if (selected.kind === 'all') {
       this.state.components = []; this.state.anchors = []; this.state.wires = [];
-      this.state.annotations = []; this.state.shapes = []; this.state.symbols = [];
+      this.state.annotations = []; this.state.shapes = []; this.state.symbols = []; this.state.groups=[];
     }
     if (selected.kind === 'wire') this.state.wires = this.state.wires.filter(item => item.id !== id);
     if (selected.kind === 'waypoint' && selected.index !== undefined) {

@@ -22,8 +22,8 @@ export class Inspector {
   public render():void {
     const selected=this.model.selection;
     const project=this.model.project;
-    if(selected?.kind==='multi'){
-      replaceChildrenWithReact(this.root,createElement(MultiSelectionView,{count:selected.ids?.length??0}));
+    if(selected?.kind==='multi'||selected?.kind==='all'){
+      replaceChildrenWithReact(this.root,createElement(MultiSelectionView,{count:this.model.selectedIds().length,components:this.model.selectedComponents().length,canGroup:this.model.canGroup(),canUngroup:this.model.canUngroup()}));
       return;
     }
     const component=selected?.kind==='component'?this.model.component(selected.id):undefined;
@@ -102,6 +102,8 @@ export class Inspector {
     if (remove){this.removePin(remove);return;}
     const action=target.dataset.action;
     if(action==='apply-colour')this.applyColour();
+    if(action==='group')this.model.groupSelected();
+    if(action==='ungroup')this.model.ungroupSelected();
     if(action==='delete')this.model.removeSelected();
     if(action==='duplicate')this.duplicate();
     if(action==='add-pin')this.addSelectedPin();
@@ -112,7 +114,7 @@ export class Inspector {
     this.record();
   }
   private duplicate():void {
-    if(this.model.selection?.kind==='multi'){new ClipboardService(this.model).duplicate();return;}
+    if(this.model.selection?.kind==='multi'||this.model.selection?.kind==='all'){new ClipboardService(this.model).duplicate();return;}
     this.model.duplicateSelected();
   }
   private selectedComponent():Component|undefined {

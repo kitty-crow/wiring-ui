@@ -6,6 +6,7 @@ import { SymbolLibrary } from '../symbols/SymbolLibrary';
 import { CrossoverPainter } from './CrossoverPainter';
 import { strokeWire } from './WireStroke';
 import { ComponentGeometry } from '../geometry/ComponentGeometry';
+import { objectBounds } from '../geometry/SelectionGeometry';
 
 export class CanvasRenderer {
   public zoom = 1;
@@ -82,19 +83,29 @@ export class CanvasRenderer {
       if (!used && anchor.kind==='free') continue;
       ctx.save();ctx.lineWidth=1.8;ctx.strokeStyle=ink;ctx.fillStyle=anchor.kind==='junction'?ink:paper;
       ctx.beginPath();ctx.arc(anchor.x,anchor.y,anchor.kind==='junction'?5:6,0,Math.PI*2);ctx.fill();ctx.stroke();
-      if (this.model.selection?.id===anchor.id) {ctx.strokeStyle='#2563eb';ctx.strokeRect(anchor.x-9,anchor.y-9,18,18);}
+      if (this.model.isSelected(anchor.id)) {ctx.strokeStyle='#2563eb';ctx.strokeRect(anchor.x-9,anchor.y-9,18,18);}
       ctx.restore();
     }
     for (const note of this.model.project.annotations) {
       if(note.id===this.editingAnnotationId)continue;
       ctx.fillStyle = note.color; ctx.font = (note.bold ? 'bold ' : '') + note.size + 'px ' + note.font;
       note.text.split('\n').forEach((line,index) => ctx.fillText(line,note.x,note.y + index * note.size * 1.35));
-      if (this.model.selection?.id === note.id) { ctx.strokeStyle = '#2563eb';ctx.strokeRect(note.x-4,note.y-note.size,note.text.length*note.size*0.6+8,note.size+8); }
+      if (this.model.isSelected(note.id)) { ctx.strokeStyle = '#2563eb';ctx.strokeRect(note.x-4,note.y-note.size,note.text.length*note.size*0.6+8,note.size+8); }
     }
+    this.drawSelection(ctx);
     this.drawMarquee(ctx);
     ctx.restore();
     ctx.setTransform(1,0,0,1,0,0);
 
+  }
+  private drawSelection(ctx:CanvasRenderingContext2D):void {
+    const selection=this.model.selection;
+    if(selection?.kind!=='multi'&&selection?.kind!=='all'&&selection?.kind!=='symbol')return;
+    const ids=new Set(this.model.selectedIds());
+    const boxes=objectBounds(this.model,this.router).filter(item=>ids.has(item.id));
+    ctx.save();ctx.strokeStyle='#2563eb';ctx.lineWidth=1.5/this.zoom;ctx.setLineDash([5,4]);
+    for(const {bounds:b} of boxes)ctx.strokeRect(b.left-3,b.top-3,b.right-b.left+6,b.bottom-b.top+6);
+    ctx.restore();
   }
   private drawMarquee(ctx:CanvasRenderingContext2D):void {
     const region=this.marquee;
@@ -131,7 +142,7 @@ export class CanvasRenderer {
     if (shape.kind === 'polyline'||shape.kind === 'polygon') this.drawVertexPath(ctx,shape);
     if (shape.fill !== 'transparent' && shape.kind !== 'line' && shape.kind!=='polyline') ctx.fill();
     ctx.stroke();
-    if (this.model.selection?.id === shape.id) { ctx.setLineDash([4,3]);ctx.strokeStyle = '#2563eb';ctx.strokeRect(shape.x-4,shape.y-4,shape.width+8,shape.height+8); }
+    if (this.model.isSelected(shape.id)) { ctx.setLineDash([4,3]);ctx.strokeStyle = '#2563eb';ctx.strokeRect(shape.x-4,shape.y-4,shape.width+8,shape.height+8); }
     ctx.restore();
   }
   private drawVertexPath(ctx:CanvasRenderingContext2D,shape:Shape):void {
@@ -147,11 +158,11 @@ export class CanvasRenderer {
     const path=this.router.path(wire);
     if(path.length<2)return;
     ctx.save();ctx.strokeStyle=wire.color;ctx.lineWidth=wire.width;this.applyDash(ctx,wire.dash);
-    if(this.model.selection?.id===wire.id){ctx.shadowColor='#2563eb';ctx.shadowBlur=5;}
+    if(this.model.isSelected(wire.id)){ctx.shadowColor='#2563eb';ctx.shadowBlur=5;}
     ctx.beginPath();ctx.moveTo(path[0]?.x??0,path[0]?.y??0);
     for(const point of path.slice(1))ctx.lineTo(point.x,point.y);
     strokeWire(ctx,wire);ctx.shadowBlur=0;
-    if(this.model.selection?.id===wire.id)for(const node of wire.points){
+    if(this.model.isSelected(wire.id))for(const node of wire.points){
       ctx.fillStyle='#fff';ctx.strokeStyle=wire.color;
       ctx.fillRect(node.x-5,node.y-5,10,10);ctx.strokeRect(node.x-5,node.y-5,10,10);
     }

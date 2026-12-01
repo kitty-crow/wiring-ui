@@ -4,6 +4,12 @@ This project follows [Semantic Versioning](https://semver.org/) for application 
 Prior to 1.0.0 the editor remains a **beta**: the wire/project format is currently
 schema version 1, which is independent of the application version.
 
+## 0.8.0 (2026-12-01)
+
+- Marquee and Shift selection across components, cables, annotations, shapes, symbols and nodes.
+- Persistent flat groups, Group/Ungroup context and property actions, shortcuts, movement and clipboard support.
+- Prevent native pointer focus from closing new annotation editor.
+
 ## 0.7.1 (2026-12-01)
 
 - Direct canvas annotation editing: click and type, double-click to edit, multiline input, cancellation and undo.

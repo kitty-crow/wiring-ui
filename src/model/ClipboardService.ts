@@ -1,8 +1,8 @@
-import { createId, type FreeAnchor, type Point, type Project, type Selection } from './types';
+import { createId, type Point, type Project } from './types';
 import { ProjectModel } from './ProjectModel';
 
-type Items = Pick<Project, 'components' | 'anchors' | 'wires' | 'annotations' | 'shapes' | 'symbols'>;
-const empty = (): Items => ({ components: [], anchors: [], wires: [], annotations: [], shapes: [], symbols: [] });
+type Items = Pick<Project, 'components' | 'anchors' | 'wires' | 'annotations' | 'shapes' | 'symbols'> & {groups:NonNullable<Project['groups']>};
+const empty = (): Items => ({ components: [], anchors: [], wires: [], annotations: [], shapes: [], symbols: [], groups:[] });
 const shifted = (point: Point, distance: number): void => { point.x += distance; point.y += distance; };
 
 /** In-memory drawing clipboard: portable copies have no references to original component IDs. */
@@ -15,35 +15,26 @@ export class ClipboardService {
     if (!selected) return false;
     const project = this.model.project;
     const items = empty();
-    if (selected.kind === 'all') {
-      Object.assign(items, structuredClone({
-        components: project.components, anchors: project.anchors, wires: project.wires,
-        annotations: project.annotations, shapes: project.shapes, symbols: project.symbols
-      }));
+    const chosen=new Set(this.model.selectedIds());
+    items.components=structuredClone(project.components.filter(item=>chosen.has(item.id)));
+    items.anchors=structuredClone(project.anchors.filter(item=>chosen.has(item.id)));
+    items.annotations=structuredClone(project.annotations.filter(item=>chosen.has(item.id)));
+    items.shapes=structuredClone(project.shapes.filter(item=>chosen.has(item.id)));
+    items.symbols=structuredClone(project.symbols.filter(item=>chosen.has(item.id)));
+    const terminals=new Set([...items.components.flatMap(item=>item.pins.map(pin=>pin.id)),...items.symbols.flatMap(item=>item.terminals??[]),...items.anchors.map(item=>item.id)]);
+    items.wires=structuredClone(project.wires.filter(wire=>chosen.has(wire.id)||(terminals.has(wire.from)&&terminals.has(wire.to))));
+    items.groups=structuredClone((project.groups??[]).filter(group=>group.ids.every(id=>chosen.has(id))));
+    const detachedIds=new Map<string,string>();
+    for(const wire of items.wires)for(const endpoint of ['from','to'] as const){
+      const id=wire[endpoint];
+      if(terminals.has(id))continue;
+      const point=this.model.anchor(id);
+      if(!point)continue;
+      const existing=detachedIds.get(id);
+      const detached=existing??createId();
+      if(!existing)items.anchors.push({id:detached,...point,kind:'free'});
+      detachedIds.set(id,detached);wire[endpoint]=detached;
     }
-    if (selected.kind === 'multi') {
-      const chosen=new Set(selected.ids??[]);
-      items.components=structuredClone(project.components.filter(item=>chosen.has(item.id)));
-      const terminals=new Set(items.components.flatMap(item=>item.pins.map(pin=>pin.id)));
-      items.wires=structuredClone(project.wires.filter(wire=>
-        terminals.has(wire.from)&&terminals.has(wire.to)));
-    }
-    if (selected.kind === 'component') items.components = structuredClone(project.components.filter(item => item.id === selected.id));
-    if (selected.kind === 'annotation') items.annotations = structuredClone(project.annotations.filter(item => item.id === selected.id));
-    if (selected.kind === 'shape') items.shapes = structuredClone(project.shapes.filter(item => item.id === selected.id));
-    if (selected.kind === 'symbol') items.symbols = structuredClone(project.symbols.filter(item => item.id === selected.id));
-    if (selected.kind === 'anchor') items.anchors = structuredClone(project.anchors.filter(item => item.id === selected.id));
-    if (selected.kind === 'wire' || selected.kind === 'waypoint')
-      items.wires = structuredClone(project.wires.filter(item => item.id === selected.id));
-    for (const wire of selected.kind === 'all' || selected.kind === 'multi' ? [] : items.wires) {
-        for (const endpoint of ['from', 'to'] as const) {
-          const point = this.model.anchor(wire[endpoint]);
-          if (!point) continue;
-          const detached: FreeAnchor = { id: createId(), x: point.x, y: point.y, kind: 'free' };
-          items.anchors.push(detached);
-          wire[endpoint] = detached.id;
-        }
-      }
     const count = Object.values(items).reduce((sum, group) => sum + group.length, 0);
     if (count === 0) return false;
     this.clipboard = items;
@@ -78,20 +69,20 @@ export class ClipboardService {
     };
     const distance = 24 * ++this.copies;
     for (const component of data.components) {
-      component.id = createId();
+      component.id = newId(component.id);
       shifted(component, distance);
       component.pins = component.pins.map(pin => ({ ...pin, id: newId(pin.id) }));
     }
     for (const anchor of data.anchors) { anchor.id = newId(anchor.id); shifted(anchor, distance); }
     for (const wire of data.wires) {
-      wire.id = createId();
+      wire.id = newId(wire.id);
       wire.from = newId(wire.from);
       wire.to = newId(wire.to);
       for (const waypoint of wire.points) shifted(waypoint, distance);
     }
-    for (const note of data.annotations) { note.id = createId(); shifted(note, distance); }
-    for (const symbol of data.symbols) { symbol.id = createId(); shifted(symbol, distance); if(symbol.terminals)symbol.terminals=symbol.terminals.map(newId); }
-    for (const shape of data.shapes) { shape.id = createId(); shifted(shape, distance); shape.points?.forEach(vertex=>shifted(vertex,distance)); }
+    for (const note of data.annotations) { note.id = newId(note.id); shifted(note, distance); }
+    for (const symbol of data.symbols) { symbol.id = newId(symbol.id); shifted(symbol, distance); if(symbol.terminals)symbol.terminals=symbol.terminals.map(newId); }
+    for (const shape of data.shapes) { shape.id = newId(shape.id); shifted(shape, distance); shape.points?.forEach(vertex=>shifted(vertex,distance)); }
     const project = this.model.project;
     project.components.push(...data.components);
     project.anchors.push(...data.anchors);
@@ -99,19 +90,10 @@ export class ClipboardService {
     project.annotations.push(...data.annotations);
     project.shapes.push(...data.shapes);
     project.symbols.push(...data.symbols);
-    const candidates: Array<{ kind: Exclude<NonNullable<Selection>['kind'], 'waypoint' | 'all'>; id: string }> = [
-      ...data.components.map(item => ({kind: 'component' as const, id: item.id})),
-      ...data.wires.map(item => ({kind: 'wire' as const, id: item.id})),
-      ...data.annotations.map(item => ({kind: 'annotation' as const, id: item.id})),
-      ...data.shapes.map(item => ({kind: 'shape' as const, id: item.id})),
-      ...data.symbols.map(item => ({kind: 'symbol' as const, id: item.id})),
-      ...data.anchors.map(item => ({kind: 'anchor' as const, id: item.id}))
-    ];
-    const first = candidates[0];
-    this.model.selection = data.components.length>1
-      ? {kind:'multi',id:'group',ids:data.components.map(item=>item.id)}
-      : first ?? null;
-    this.model.changed();
+    if(data.groups.length)project.groups=[...(project.groups??[]),...data.groups.map(group=>({id:createId(),ids:group.ids.map(newId)}))];
+    const candidates=[...data.components,...data.wires,...data.annotations,...data.shapes,...data.symbols,...data.anchors].map(item=>item.id);
+    const singleWire=source.wires.length===1&&!source.components.length&&!source.shapes.length&&!source.annotations.length&&!source.symbols.length&&!source.groups.length;
+    this.model.selectObjects(singleWire?data.wires.map(wire=>wire.id):candidates);
     return true;
   }
   public selectAll(): boolean {
@@ -126,25 +108,12 @@ export class ClipboardService {
   public nudge(dx: number, dy: number): boolean {
     const selection = this.model.selection;
     if (!selection) return false;
-    const project = this.model.project;
-    const matches = <T extends Point & {id:string}>(items: T[]): T[] =>
-      selection.kind === 'all' ? items : items.filter(item => selection.kind==='multi' ?
-        (selection.ids??[]).includes(item.id) : item.id===selection.id);
-    const move = (point: Point): void => { point.x += dx; point.y += dy; };
-    const components = matches(project.components);
-    const anchors = matches(project.anchors);
-    const notes = matches(project.annotations);
-    const symbols = matches(project.symbols);
-    const shapes = matches(project.shapes);
-    const selectedWire = project.wires.find(item => item.id === selection.id);
-    const waypoint = selection.kind === 'waypoint' ? selectedWire?.points[selection.index ?? -1] : undefined;
-    const count = components.length + anchors.length + notes.length + symbols.length + shapes.length + Number(Boolean(waypoint));
-    if (count === 0) return false;
-    [...components, ...anchors, ...notes, ...symbols, ...shapes].forEach(move);
-    for (const shape of shapes) shape.points?.forEach(move);
-    if (waypoint) move(waypoint);
-    if (selection.kind === 'all') for (const wire of project.wires) wire.points.forEach(move);
-    this.model.changed();
-    return true;
+    if(selection.kind==='waypoint')return this.nudgeWaypoint(selection.id,selection.index??-1,dx,dy);
+    return this.model.moveObjects(this.model.selectedIds(),dx,dy);
+  }
+  private nudgeWaypoint(id:string,index:number,dx:number,dy:number):boolean {
+    const point=this.model.project.wires.find(item=>item.id===id)?.points[index];
+    if(!point)return false;
+    point.x+=dx;point.y+=dy;this.model.changed();return true;
   }
 }

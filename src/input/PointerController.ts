@@ -4,13 +4,13 @@ import { createId, type Point, type Wire, type SymbolKind } from '../model/types
 import { ProjectModel } from '../model/ProjectModel';
 import { CanvasRenderer } from '../render/CanvasRenderer';
 import { PathDrawing } from './PathDrawing';
-import { ComponentGeometry } from '../geometry/ComponentGeometry';
+import { marqueeIds } from '../geometry/SelectionGeometry';
 import { SymbolLibrary } from '../symbols/SymbolLibrary';
 import { SymbolGeometry } from '../symbols/SymbolGeometry';
 import { SymbolPlacement } from './SymbolPlacement';
 import { shapeBounds, type DragShapeKind } from '../geometry/ShapeDrawingGeometry';
 export type Tool = 'select' | 'pan' | 'wire' | 'component' | 'text' | 'rectangle' | 'ellipse' | 'triangle' | 'line' | 'polyline' | 'polygon' | 'symbol' | 'junction';
-type Drag = { hit: Hit | null; start: Point; prior: Point; screen: Point; moved: boolean; originalRoute: Point[]; groupIds: string[]; marquee: boolean; drawing?: DragShapeKind };
+type Drag = { hit: Hit | null; start: Point; prior: Point; screen: Point; moved: boolean; originalRoute: Point[]; groupIds: string[]; marquee: boolean; extend?:boolean; drawing?: DragShapeKind };
 
 /** Pointer input: moving components never modifies endpoint IDs; wire routes follow them. */
 export class PointerController {
@@ -55,6 +55,7 @@ export class PointerController {
     if (this.tool==='junction') {this.joinAt(world,hit);this.drag=null;return;}
     if (this.tool==='component') {this.model.addComponent(this.grid(world));this.commit();this.drag=null;return;}
     if (this.tool==='text') {
+      event.preventDefault();
       this.drag=null;
       this.canvas.releasePointerCapture(event.pointerId);
       this.editAnnotation(this.grid(world),this.tester.annotationAt(world)?.id);
@@ -81,21 +82,23 @@ export class PointerController {
   private beginSelection(hit:Hit|null,extend:boolean,point:Point):void {
     const drag=this.drag;
     if(!drag)return;
-    const old=this.model.selectedComponents().map(c=>c.id);
+    const old=this.model.selectedIds();
     if(this.tool==='select'&&!hit) {
-      drag.marquee=true;
+      drag.marquee=true;drag.extend=extend;drag.groupIds=extend?old:[];
       this.renderer.marquee={start:point,end:point};
-      this.model.selection=null;this.model.changed();return;
+      this.model.selectObjects(extend?old:[]);
+      return;
     }
-    const keep=hit?.kind==='component'&&old.includes(hit.id)&&old.length>1;
-    if(keep)drag.groupIds=old;
-    if(hit?.kind==='component'&&extend) {
-      this.model.selectComponents(old.includes(hit.id)?old.filter(id=>id!==hit.id):[...old,hit.id]);return;
+    const id=hit?.id;
+    const members=id?this.model.groupMembers(id):[];
+    if(id&&extend&&this.model.kindOf(id)){
+      this.model.selectObjects(old.includes(id)?old.filter(value=>!members.includes(value)):[...old,...members]);
+      drag.groupIds=this.model.selectedIds();return;
     }
-    if(!keep) {
-      const kind=hit?.kind==='segment'?'wire':hit?.kind==='pin'?'anchor':hit?.kind;
-      this.model.selection=hit&&kind?(hit.index===undefined?{kind,id:hit.id}:{kind,id:hit.id,index:hit.index}):null;
-    }
+    if(id&&old.includes(id)&&old.length>1){drag.groupIds=old;return;}
+    if(members.length>1){this.model.selectObjects(members);drag.groupIds=members;return;}
+    const kind=hit?.kind==='segment'?'wire':hit?.kind==='pin'?'anchor':hit?.kind;
+    this.model.selection=hit&&kind?(hit.index===undefined?{kind,id:hit.id}:{kind,id:hit.id,index:hit.index}):null;
     this.model.changed();
   }
   private startShape(point:Point, kind:DragShapeKind): void {
@@ -178,15 +181,7 @@ export class PointerController {
     }
     drag.prior=world;drag.screen=screen;this.model.changed();
   }
-  private moveGroup(ids:readonly string[],dx:number,dy:number):void {
-    const selected=this.model.project.components.filter(c=>ids.includes(c.id));
-    const terminals=new Set(selected.flatMap(c=>c.pins.map(pin=>pin.id)));
-    for(const component of selected){component.x+=dx;component.y+=dy;}
-    for(const wire of this.model.project.wires) {
-      if(!terminals.has(wire.from)||!terminals.has(wire.to))continue;
-      for(const point of wire.points){point.x+=dx;point.y+=dy;}
-    }
-  }
+  private moveGroup(ids:readonly string[],dx:number,dy:number):void {this.model.moveObjects(ids,dx,dy);}
   private slideSegment(wire:Wire,index:number,drag:Drag,world:Point):void {
     const a=drag.originalRoute[index];
     const b=drag.originalRoute[index+1];
@@ -202,6 +197,7 @@ export class PointerController {
     if (this.canvas.hasPointerCapture(event.pointerId))this.canvas.releasePointerCapture(event.pointerId);
     if(drag?.marquee) {this.completeMarquee(drag,this.pos(event).world);return;}
     if (!drag||!drag.moved) return;
+    if(drag.groupIds.length>1){this.commit();return;}
     const {world}=this.pos(event);
     if(drag.drawing){this.resizeShape(drag,world,event.shiftKey);this.commit();return;}const target=this.tester.at(world,12/this.renderer.zoom,drag.hit?.id);
     const hit=drag.hit;
@@ -219,14 +215,8 @@ export class PointerController {
   }
   private completeMarquee(drag:Drag,end:Point):void {
     this.renderer.marquee=null;
-    const x0=Math.min(drag.start.x,end.x),x1=Math.max(drag.start.x,end.x);
-    const y0=Math.min(drag.start.y,end.y),y1=Math.max(drag.start.y,end.y);
-    if(!drag.moved){this.model.selection=null;this.model.changed();return;}
-    const ids=this.model.project.components.filter(component=>{
-      const box=ComponentGeometry.bounds(component);
-      return box.right>=x0&&box.left<=x1&&box.bottom>=y0&&box.top<=y1;
-    }).map(component=>component.id);
-    this.model.selectComponents(ids);
+    if(!drag.moved){this.model.selectObjects(drag.extend?drag.groupIds:[]);return;}
+    this.model.selectObjects([...drag.groupIds,...marqueeIds(this.model,this.router,drag.start,end)]);
   }
   private pullPin(hit:Hit,drag:Drag):Hit {
     const current=this.model.anchor(hit.id);

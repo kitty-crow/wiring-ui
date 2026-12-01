@@ -37,12 +37,12 @@ function Actions() {
     <button data-action="delete" className="danger">Delete</button>
   </div>;
 }
-export function MultiSelectionView({count}:{count:number}) {
+export function MultiSelectionView({count,components,canGroup,canUngroup}:{count:number;components:number;canGroup:boolean;canUngroup:boolean}) {
   return <>
-    <Heading>Multiple components</Heading>
-    <p className="help">{count} components selected. Ctrl/Cmd+R rotates clockwise,
-      Ctrl/Cmd+Shift+R counter-clockwise; Ctrl/Cmd+E mirrors horizontally,
-      Ctrl/Cmd+Shift+E vertically. Clipboard and delete shortcuts apply to the group.</p>
+    <Heading>Multiple objects</Heading>
+    <p className="help">{count} objects selected ({components} components selected). Drag to move together. Clipboard and delete shortcuts apply to the selection.</p>
+    <button className="wide" data-action="group" disabled={!canGroup}>Group</button>
+    <button className="wide" data-action="ungroup" disabled={!canUngroup}>Ungroup</button>
     <Actions />
   </>;
 }
