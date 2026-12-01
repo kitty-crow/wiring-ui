@@ -52,7 +52,7 @@ export class PointerController {
     const hit=(this.tool==='select'?this.tester.annotationAt(world):null)??this.tester.at(world,11/this.renderer.zoom);
     this.drag={hit,start:world,prior:world,screen,moved:false,originalRoute:[],groupIds:[],marquee:false};
     this.canvas.setPointerCapture(event.pointerId);
-    if (drag.pan) {
+    if (event.button===1||this.tool==='pan') {
       event.preventDefault();this.drag.pan=true;this.canvas.style.cursor='grabbing';return;
     }
     if (this.tool==='wire') {this.wireClick(world,hit);this.drag=null;return;}
@@ -156,7 +156,7 @@ export class PointerController {
     const {screen,world}=this.pos(event);const dx=world.x-drag.prior.x;const dy=world.y-drag.prior.y;
     drag.moved=drag.moved||Math.hypot(screen.x-drag.screen.x,screen.y-drag.screen.y)>2;
     if (event.buttons===0) return;
-    if (event.button===1||this.tool==='pan') {this.renderer.offset.x+=screen.x-drag.screen.x;this.renderer.offset.y+=screen.y-drag.screen.y;drag.screen=screen;drag.prior=world;this.renderer.invalidate();return;}
+    if (drag.pan) {this.renderer.offset.x+=screen.x-drag.screen.x;this.renderer.offset.y+=screen.y-drag.screen.y;drag.screen=screen;drag.prior=world;this.renderer.invalidate();return;}
     if(drag.text)return;
     if(drag.drawing) {this.resizeShape(drag,world,event.shiftKey);drag.prior=world;return;}
     if(drag.marquee) {this.renderer.marquee={start:drag.start,end:world};this.renderer.invalidate();return;}
