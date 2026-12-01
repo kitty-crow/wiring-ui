@@ -10,7 +10,7 @@ import { SymbolGeometry } from '../symbols/SymbolGeometry';
 import { SymbolPlacement } from './SymbolPlacement';
 import { shapeBounds, type DragShapeKind } from '../geometry/ShapeDrawingGeometry';
 export type Tool = 'select' | 'pan' | 'wire' | 'component' | 'text' | 'rectangle' | 'ellipse' | 'triangle' | 'line' | 'polyline' | 'polygon' | 'symbol' | 'junction';
-type Drag = { hit: Hit | null; start: Point; prior: Point; screen: Point; moved: boolean; originalRoute: Point[]; groupIds: string[]; marquee: boolean; extend?:boolean; text?:boolean; drawing?: DragShapeKind };
+type Drag = { hit: Hit | null; start: Point; prior: Point; screen: Point; moved: boolean; originalRoute: Point[]; groupIds: string[]; marquee: boolean; pan?:boolean; extend?:boolean; text?:boolean; drawing?: DragShapeKind };
 
 /** Pointer input: moving components never modifies endpoint IDs; wire routes follow them. */
 export class PointerController {
@@ -32,10 +32,12 @@ export class PointerController {
     canvas.addEventListener('pointerup',event=>this.up(event));
     canvas.addEventListener('pointercancel',()=>this.cancel());
     canvas.addEventListener('dblclick',event=>this.doubleClick(event));
+    canvas.addEventListener('auxclick',event=>{if(event.button===1)event.preventDefault();});
+    canvas.addEventListener('lostpointercapture',()=>this.endPan());
     canvas.addEventListener('wheel',event=>this.wheel(event),{passive:false});
     window.addEventListener('keydown',event=>this.updateConstraint(event));
     window.addEventListener('keyup',event=>this.updateConstraint(event));
-    window.addEventListener('blur',()=>this.discardShape());
+    window.addEventListener('blur',()=>{this.endPan();this.discardShape();});
   }
   public setTool(next: Tool): void {this.discardShape();this.paths.finish();this.tool=next;this.pending=null;this.renderer.invalidate();}
   private pos(event: PointerEvent | MouseEvent | WheelEvent): { screen: Point; world: Point } {
@@ -50,7 +52,9 @@ export class PointerController {
     const hit=(this.tool==='select'?this.tester.annotationAt(world):null)??this.tester.at(world,11/this.renderer.zoom);
     this.drag={hit,start:world,prior:world,screen,moved:false,originalRoute:[],groupIds:[],marquee:false};
     this.canvas.setPointerCapture(event.pointerId);
-    if (event.button===1||this.tool==='pan') return;
+    if (drag.pan) {
+      event.preventDefault();this.drag.pan=true;this.canvas.style.cursor='grabbing';return;
+    }
     if (this.tool==='wire') {this.wireClick(world,hit);this.drag=null;return;}
     if (this.tool==='junction') {this.joinAt(world,hit);this.drag=null;return;}
     if (this.tool==='component') {this.model.addComponent(this.grid(world));this.commit();this.drag=null;return;}
@@ -195,6 +199,7 @@ export class PointerController {
     if(drag?.drawing&&!drag.moved)this.discardShape();
     this.drag=null;
     if (this.canvas.hasPointerCapture(event.pointerId))this.canvas.releasePointerCapture(event.pointerId);
+    if(drag?.pan){this.canvas.style.cursor='';return;}
     if(drag?.text){this.editAnnotation(this.grid(drag.start),this.tester.annotationAt(drag.start)?.id);return;}
     if(drag?.marquee) {this.completeMarquee(drag,this.pos(event).world);return;}
     if(drag&&!drag.moved&&!drag.extend&&drag.groupIds.length>1&&drag.hit)this.model.selectObjects([drag.hit.id]);
@@ -260,6 +265,7 @@ export class PointerController {
     this.model.selection={kind:'wire',id:wire.id};this.commit();
   }
   private wheel(event:WheelEvent):void {event.preventDefault();const screen=this.pos(event).screen;this.renderer.zoomAt(event.deltaY<0?1.12:1/1.12,screen);}
-  public cancelPending():void {this.discardShape();this.paths.cancel();this.pending=null;this.drag=null;this.renderer.marquee=null;this.renderer.invalidate();}
-  private cancel():void {this.cancelPending();}
+  public cancelPending():void {this.endPan();this.discardShape();this.paths.cancel();this.pending=null;this.drag=null;this.renderer.marquee=null;this.renderer.invalidate();}
+  private endPan():void {if(!this.drag?.pan)return;this.drag=null;this.canvas.style.cursor='';}
+  private cancel():void {this.endPan();this.cancelPending();}
 }
