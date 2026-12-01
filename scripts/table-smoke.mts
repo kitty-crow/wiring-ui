@@ -75,6 +75,38 @@ try{
   if(!saved||saved.rows.length!==3||saved.columns.length!==5)throw Error('Row/column editing failed');
   if(saved.cells[0]?.[0]?.text!=='SONAR RS-422'||saved.cells[0]?.[2]?.text!=='TxB')throw Error('Structural changes did not preserve retained cells');
   if(saved?.cells[0]?.[0]?.fill!=='#ffee00'||saved.cells[0]?.[0]?.borders.right!==false||saved.cells[0]?.[1]?.borders.left!==false)throw Error('Cell colours or shared border not persisted');
+  // Refit and draw a fresh 2×3 table to exercise individual dividers.
+  await page.getByRole('button',{name:'New',exact:true}).click();
+  await page.getByRole('button',{name:'Table',exact:true}).click();
+  await page.locator('#table-rows').fill('2');
+  await page.locator('#table-columns').fill('3');
+  await page.getByRole('button',{name:'Draw table',exact:true}).click();
+  await drag(510,140,810,260);
+  await canvas.dblclick({position:{x:540,y:160}});
+  await cellEditor.fill('Heading');await cellEditor.press('Enter');
+  await canvas.dblclick({position:{x:650,y:160}});
+  await cellEditor.fill('Value');await cellEditor.press('Enter');
+  await canvas.click({position:{x:610,y:170},button:'right'});
+  await page.getByRole('menuitem',{name:'Remove divider (merge cells)',exact:true}).click();
+  let merged=(await save()).tables?.[0];
+  if(merged?.merges?.[0]?.columnSpan!==2||merged.merges[0].rowSpan!==1||merged.cells[0]?.[0]?.text!=='Heading\nValue')throw Error('Divider merge did not combine cells and text');
+  await canvas.dblclick({position:{x:650,y:160}});
+  await cellEditor.waitFor({state:'visible'});
+  if(await cellEditor.inputValue()!=='Heading\nValue')throw Error('Covered cell did not open merged editor');
+  await cellEditor.fill('Merged heading');await cellEditor.press('Enter');
+  await canvas.click({position:{x:610,y:230},button:'right'});
+  await page.getByRole('menuitem',{name:'Hide this line',exact:true}).click();
+  merged=(await save()).tables?.[0];
+  if(merged?.cells[1]?.[0]?.borders.right!==false||merged.cells[1]?.[1]?.borders.left!==false||merged.merges?.length!==1)throw Error('Hiding a single divider changed other cells');
+  await canvas.click({position:{x:610,y:230},button:'right'});
+  await page.getByRole('menuitem',{name:'Show this line',exact:true}).click();
+  await canvas.click({position:{x:650,y:160},button:'right'});
+  await page.getByRole('menuitem',{name:'Split merged cell',exact:true}).click();
+  merged=(await save()).tables?.[0];
+  if(merged?.merges?.length||merged?.cells[0]?.[0]?.text!=='Merged heading'||merged.cells[0]?.[0]?.borders.right!==true||merged.cells[1]?.[0]?.borders.right!==true)throw Error('Split or restore divider failed');
+  await page.keyboard.press('Control+z');
+  if((await save()).tables?.[0]?.merges?.[0]?.columnSpan!==2)throw Error('Undo split failed');
+  console.log('Individual table divider merge, hide/show, shared cell editing, split and undo passed.');
   if(errors.length)throw Error('Browser runtime errors: '+errors.join('; '));
   console.log('Temporary pan, table creation, inline text, resize, grid editing and auto-fit passed.');
 }finally{await browser.close();server.stop(true);}

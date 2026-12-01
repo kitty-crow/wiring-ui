@@ -5,6 +5,8 @@ import { WireRouter } from '../geometry/WireRouter';
 import type { Point, Wire } from '../model/types';
 import type { EditorCommand } from '../input/ShortcutController';
 import type { ContextAction } from '../ui/ContextMenuController';
+import {cellPosition,dividerAt} from '../geometry/TableGeometry';
+import {mergeCells,rawBorder,splitCell} from '../geometry/TableMerges';
 
 /** Business commands: independent from keyboard, pointer and menu presentation. */
 export class EditorCommands {
@@ -46,6 +48,7 @@ export class EditorCommands {
     this.external(command);
   }
   public menu(action: ContextAction, point: Point): void {
+    if(action.startsWith('table-')){this.tableMenu(action,point);return;}
     if (action==='group'||action==='ungroup'){this.run(action);return;}
     if (action === 'copy' || action === 'cut' || action === 'paste' ||
         action === 'duplicate' || action === 'delete') {
@@ -59,6 +62,22 @@ export class EditorCommands {
     const wire = this.model.project.wires.find(item => item.id === selected.id);
     if (!wire) return;
     this.modifyCable(action, wire, point);
+  }
+  private tableMenu(action:ContextAction,point:Point):void {
+    const selection=this.model.selection;
+    const table=selection?.kind==='table'?this.model.project.tables?.find(item=>item.id===selection.id):undefined;
+    if(!selection||!table)return;
+    const {row,column}=cellPosition(table,selection.index??0);
+    if(action==='table-split'){this.recordWhen(splitCell(table,row,column));return;}
+    const divider=dividerAt(table,point,Infinity);
+    if(action==='table-toggle-divider'&&divider){
+      rawBorder(table,divider.row,divider.column,divider.edge,!divider.visible);this.record();return;
+    }
+    const index=action==='table-merge-divider'&&divider?mergeCells(table,divider.row,divider.column,divider.edge):
+      action==='table-merge-right'?mergeCells(table,row,column,'right'):
+      action==='table-merge-down'?mergeCells(table,row,column,'bottom'):null;
+    if(index===null)return;
+    selection.index=index;this.record();
   }
   private modifyCable(action: ContextAction, wire: Wire, point: Point): void {
     if (action === 'remove-bend') {

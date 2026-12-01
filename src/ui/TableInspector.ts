@@ -1,5 +1,6 @@
 import type {DrawingTable,CellEdge} from '../model/types';
 import {autoFitTable,cellPosition,changeAxis,resizeGrid,resizeTable,setCellBorder,tableSize,MIN_CELL_SIZE} from '../geometry/TableGeometry';
+import {mergeCells,splitCell} from '../geometry/TableMerges';
 const edges:CellEdge[]=['top','right','bottom','left'];
 const number=(raw:string,fallback:number,min:number,max:number):number=>{const value=Number(raw);return Number.isFinite(value)?Math.min(Math.max(min,max),Math.max(min,value)):fallback;};
 export class TableInspector {
@@ -27,6 +28,8 @@ export class TableInspector {
   }
   public static action(table:DrawingTable,index:number,action:string):number {
     const {row,column}=cellPosition(table,index);
+    if(action==='merge-right'||action==='merge-down')return mergeCells(table,row,column,action==='merge-right'?'right':'bottom')??index;
+    if(action==='split-cell')splitCell(table,row,column);
     if(action==='autofit')this.fit(table);
     if(action==='insert-row')changeAxis(table,'row',row+1,true);
     if(action==='remove-row')changeAxis(table,'row',row,false);

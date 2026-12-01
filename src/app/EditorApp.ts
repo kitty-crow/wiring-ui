@@ -77,7 +77,7 @@ export class EditorApp {
       this.settingsStore.write(this.settings);
     });
     new ShortcutController((name,event)=>this.commands.run(name,event));
-    this.menu=new ContextMenuController(canvas,this.model,this.renderer,(action,point)=>this.commands.menu(action,point));
+    this.menu=new ContextMenuController(canvas,this.model,this.renderer,(action,point)=>{this.inspectorSelection='';this.commands.menu(action,point);this.updated();});
     new CharacterPalette(byId('character-palette'));
     this.setupToolbar();this.setupInputs();this.setupResize();this.applySettings();
     this.renderer.resize();this.fit();this.inspector.render();
@@ -95,7 +95,7 @@ export class EditorApp {
   private tableSizeKey():string {
     const selection=this.model.selection;
     const table=selection?.kind==='table'?this.model.project.tables?.find(item=>item.id===selection.id):undefined;
-    return table?table.rows.join(',')+';'+table.columns.join(','):'';
+    return table?table.rows.join(',')+';'+table.columns.join(',')+';'+JSON.stringify(table.merges??[]):'';
   }
   private commit():void { this.commands.record(); }
   private scheduleSave():void {

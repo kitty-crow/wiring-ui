@@ -5,10 +5,12 @@ import { HitTester, type Hit } from '../input/HitTester';
 import { ProjectModel } from '../model/ProjectModel';
 import { CanvasRenderer } from '../render/CanvasRenderer';
 import type { Point } from '../model/types';
+import {cellPosition,dividerAt} from '../geometry/TableGeometry';
+import {mergeCandidate,spanAt} from '../geometry/TableMerges';
 
 export type ContextAction = 'remove-bend' | 'add-bend' | 'split-wire' | 'reset-route' |
   'disconnect-start' | 'disconnect-end' | 'add-terminal' | 'copy' |
-  'cut' | 'paste' | 'duplicate' | 'delete' | 'disconnect-terminal' | 'group' | 'ungroup';
+  'cut' | 'paste' | 'duplicate' | 'delete' | 'disconnect-terminal' | 'group' | 'ungroup' | 'table-merge-divider' | 'table-toggle-divider' | 'table-merge-right' | 'table-merge-down' | 'table-split';
 type Option = Readonly<{ action: ContextAction; label: string }>;
 const option = (action: ContextAction, label: string): Option => ({ action, label });
 
@@ -87,6 +89,7 @@ export class ContextMenuController {
       option('paste', 'Paste'),
       option('add-terminal', 'Add component')
     ];
+    if(hit.kind==='table')return this.tableOptions(hit);
     if (hit.kind === 'segment') return [
       option('add-bend', 'Add bend here'), option('split-wire', 'Create junction here'),
       option('reset-route', 'Auto-route cable'), option('disconnect-start', 'Disconnect start'),
@@ -112,6 +115,20 @@ export class ContextMenuController {
       option('cut', 'Cut'), option('delete', 'Delete')
     ];
   }
+  private tableOptions(hit:Hit):Option[] {
+    const table=this.model.project.tables?.find(item=>item.id===hit.id);
+    if(!table)return [];
+    const {row,column}=cellPosition(table,hit.index??0),span=spanAt(table,row,column);
+    const divider=dividerAt(table,this.point,7/this.renderer.zoom);
+    return [
+      ...(divider&&mergeCandidate(table,divider.row,divider.column,divider.edge)?[option('table-merge-divider','Remove divider (merge cells)')]:[]),
+      ...(divider?[option('table-toggle-divider',divider.visible?'Hide this line':'Show this line')]:[]),
+      ...(mergeCandidate(table,row,column,'right')?[option('table-merge-right','Merge with cell to right')]:[]),
+      ...(mergeCandidate(table,row,column,'bottom')?[option('table-merge-down','Merge with cell below')]:[]),
+      ...(span.rowSpan>1||span.columnSpan>1?[option('table-split','Split merged cell')]:[]),
+      option('copy','Copy table'),option('cut','Cut table'),option('duplicate','Duplicate table'),option('delete','Delete table')
+    ];
+  }
   private choose(event: MouseEvent): void {
     const target = event.target;
     if (!(target instanceof HTMLButtonElement)) return;
@@ -119,7 +136,7 @@ export class ContextMenuController {
     const valid: readonly ContextAction[] = [
       'remove-bend', 'add-bend', 'split-wire', 'reset-route', 'disconnect-start',
       'disconnect-end', 'add-terminal', 'copy', 'cut', 'paste', 'duplicate', 'delete',
-      'disconnect-terminal','group','ungroup'
+      'disconnect-terminal','group','ungroup','table-merge-divider','table-toggle-divider','table-merge-right','table-merge-down','table-split'
     ];
     if (!name || !valid.includes(name as ContextAction)) return;
     this.perform(name as ContextAction, this.point);

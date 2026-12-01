@@ -4,6 +4,11 @@ This project follows [Semantic Versioning](https://semver.org/) for application 
 Prior to 1.0.0 the editor remains a **beta**: the wire/project format is currently
 schema version 1, which is independent of the application version.
 
+## 0.9.1 (2026-12-01)
+
+- Right-click individual table dividers to merge cells or hide/show individual grid segments.
+- Actual rectangular cell spans with shared editing, text preservation, split, auto-fit and persistent geometry; row/column changes retain surviving merges.
+
 ## 0.9.0 (2026-12-01)
 
 - Hold middle mouse and drag for temporary canvas panning without changing the active tool or drawing.
