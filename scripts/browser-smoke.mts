@@ -166,10 +166,12 @@ try {
   console.log('Cable outlines and Shift-constrained shape drawing confirmed');
   // New annotations are typed immediately, existing text reopens by double-click.
   const textPosition={x:380,y:150};
+  await page.locator('#snap').uncheck();
   const editor=page.locator('#annotation-editor');
   await page.getByRole('button',{name:'Text',exact:true}).click();
   await canvas.click({position:textPosition});
   await editor.waitFor({state:'visible'});
+  console.log('Blank annotation editor opened');
   if(await editor.inputValue()!=='')throw Error('New annotation is not blank');
   await editor.fill('First line');
   await editor.press('Shift+Enter');
@@ -186,6 +188,7 @@ try {
   let notes=await saveNotes();
   if(notes.length!==1||notes[0]?.text!=='First line\nSecond line')throw Error('New annotation did not persist');
   const noteId=notes[0].id;
+  console.log('New multiline annotation saved');
   await canvas.dblclick({position:textPosition});
   await editor.waitFor({state:'visible'});
   if(await editor.inputValue()!=='First line\nSecond line')throw Error('Double-click did not open existing annotation');
@@ -207,6 +210,50 @@ try {
   notes=await saveNotes();
   if(notes.length!==1)throw Error('Cancelled placement created an annotation');
   console.log('Direct annotation creation, multiline input, double-click edit, cancel and undo confirmed');
+  await page.getByRole('button',{name:'New',exact:true}).click();
+  const area=await canvas.boundingBox();
+  if(!area)throw Error('Canvas not found');
+  // The top sheet margin is clear of the sample hardware and wiring.
+  const at=(x:number,y:number)=>({x:area.x+x,y:area.y+y});
+  const drag=async(x1:number,y1:number,x2:number,y2:number)=>{
+    const a=at(x1,y1),b=at(x2,y2);
+    await page.mouse.move(a.x,a.y);await page.mouse.down();
+    await page.mouse.move(b.x,b.y,{steps:5});await page.mouse.up();
+  };
+  await page.getByRole('button',{name:'Rectangle',exact:true}).click();
+  await drag(410,45,460,78);
+  await page.getByRole('button',{name:'Ellipse',exact:true}).click();
+  await drag(485,45,535,78);
+  await page.getByRole('button',{name:'Text',exact:true}).click();
+  await canvas.click({position:{x:565,y:70}});
+  await editor.fill('Group');await editor.press('Enter');
+  await page.getByRole('button',{name:'Select',exact:true}).click();
+  await drag(390,25,650,100);
+  await page.keyboard.press('Shift+F10');
+  await page.getByRole('menuitem',{name:'Group',exact:true}).click();
+  const saveGrouped=async():Promise<{
+    shapes:Array<{id:string;x:number;y:number}>;
+    annotations:Array<{id:string;x:number;y:number}>;
+    groups?:Array<{id:string;ids:string[]}>;
+  }>=>{
+    const pending=page.waitForEvent('download');
+    await page.keyboard.press('Control+s');
+    const path=await (await pending).path();
+    if(!path)throw Error('Group export failed');
+    return JSON.parse(await readFile(path,'utf8'));
+  };
+  const grouped=await saveGrouped();
+  const members=[...grouped.shapes,...grouped.annotations].map(item=>item.id);
+  if(members.length!==3||!grouped.groups?.some(group=>members.every(id=>group.ids.includes(id))))throw Error('Mixed marquee did not group all three objects');
+  await canvas.click({position:{x:680,y:25}});
+  await drag(435,60,455,80);
+  const moved=await saveGrouped();
+  if(!moved.shapes.every((shape,index)=>shape.x>(grouped.shapes[index]?.x??Infinity)))throw Error('Grouped shapes did not move together');
+  if((moved.annotations[0]?.x??0)<=(grouped.annotations[0]?.x??Infinity))throw Error('Grouped annotation did not move');
+  await page.keyboard.press('Shift+F10');
+  await page.getByRole('menuitem',{name:'Ungroup',exact:true}).click();
+  if((await saveGrouped()).groups?.length)throw Error('Ungroup did not remove group');
+  console.log('Mixed marquee, persistent group, group drag and ungroup confirmed');
   if (errors.length > 0) throw new Error('Browser runtime errors:\n' + errors.join('\n'));
   console.log('Production HTML browser boot and editing smoke passed.');
 } finally {

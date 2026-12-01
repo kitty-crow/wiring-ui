@@ -110,7 +110,7 @@ export class EditorCommands {
     const hover=this.hoveredComponent();
     const selected=this.model.selectedComponents().map(c=>c.id);
     const group=this.model.selection?.kind==='multi'?selected:[];
-    const ids=group.length>1&&hover&&group.includes(hover)?group:
+    const ids=group.length>1?group:
       hover?[hover]:selected;
     if(ids.length===0)return;
     if(this.model.selection?.kind!=='multi')this.model.selectComponents(ids);

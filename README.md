@@ -68,3 +68,4 @@ See [TSX markup design](docs/tsx-markup.md).
 ## Limitations
 
 The document schema is version 1, the PDF background importer loads the first page, and the editor does not perform electrical-rule checking or certify safe wiring. Validate connector pinouts and voltage before using drawings for physical work. Saved HTML includes application source and the drawing data; PDF template pages are rasterised into the document.
+- Select tool marquee: drag left-to-right to select enclosed objects, right-to-left for overlapping hit boxes. Shift extends/toggles selection. Group/Ungroup via right-click, Properties, or Ctrl/Cmd+G / Ctrl/Cmd+Shift+G. Groups are saved with the drawing and move together.

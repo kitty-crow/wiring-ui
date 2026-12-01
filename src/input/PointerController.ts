@@ -10,7 +10,7 @@ import { SymbolGeometry } from '../symbols/SymbolGeometry';
 import { SymbolPlacement } from './SymbolPlacement';
 import { shapeBounds, type DragShapeKind } from '../geometry/ShapeDrawingGeometry';
 export type Tool = 'select' | 'pan' | 'wire' | 'component' | 'text' | 'rectangle' | 'ellipse' | 'triangle' | 'line' | 'polyline' | 'polygon' | 'symbol' | 'junction';
-type Drag = { hit: Hit | null; start: Point; prior: Point; screen: Point; moved: boolean; originalRoute: Point[]; groupIds: string[]; marquee: boolean; extend?:boolean; drawing?: DragShapeKind };
+type Drag = { hit: Hit | null; start: Point; prior: Point; screen: Point; moved: boolean; originalRoute: Point[]; groupIds: string[]; marquee: boolean; extend?:boolean; text?:boolean; drawing?: DragShapeKind };
 
 /** Pointer input: moving components never modifies endpoint IDs; wire routes follow them. */
 export class PointerController {
@@ -56,9 +56,7 @@ export class PointerController {
     if (this.tool==='component') {this.model.addComponent(this.grid(world));this.commit();this.drag=null;return;}
     if (this.tool==='text') {
       event.preventDefault();
-      this.drag=null;
-      this.canvas.releasePointerCapture(event.pointerId);
-      this.editAnnotation(this.grid(world),this.tester.annotationAt(world)?.id);
+      this.drag.text=true;
       return;
     }
     if (this.tool==='symbol') {
@@ -78,7 +76,7 @@ export class PointerController {
     if (wire&&this.drag)this.drag.originalRoute=this.router.path(wire);
     this.beginSelection(hit,event.shiftKey,world);
   }
-  /** Empty-space drag begins a marquee; Shift-click extends the component set. */
+  /** Empty-space drag begins a marquee; Shift-click extends the object set. */
   private beginSelection(hit:Hit|null,extend:boolean,point:Point):void {
     const drag=this.drag;
     if(!drag)return;
@@ -92,6 +90,7 @@ export class PointerController {
     const id=hit?.id;
     const members=id?this.model.groupMembers(id):[];
     if(id&&extend&&this.model.kindOf(id)){
+      drag.extend=true;
       this.model.selectObjects(old.includes(id)?old.filter(value=>!members.includes(value)):[...old,...members]);
       drag.groupIds=this.model.selectedIds();return;
     }
@@ -154,6 +153,7 @@ export class PointerController {
     drag.moved=drag.moved||Math.hypot(screen.x-drag.screen.x,screen.y-drag.screen.y)>2;
     if (event.buttons===0) return;
     if (event.button===1||this.tool==='pan') {this.renderer.offset.x+=screen.x-drag.screen.x;this.renderer.offset.y+=screen.y-drag.screen.y;drag.screen=screen;drag.prior=world;this.renderer.invalidate();return;}
+    if(drag.text)return;
     if(drag.drawing) {this.resizeShape(drag,world,event.shiftKey);drag.prior=world;return;}
     if(drag.marquee) {this.renderer.marquee={start:drag.start,end:world};this.renderer.invalidate();return;}
     if(drag.groupIds.length>1) {
@@ -195,7 +195,9 @@ export class PointerController {
     if(drag?.drawing&&!drag.moved)this.discardShape();
     this.drag=null;
     if (this.canvas.hasPointerCapture(event.pointerId))this.canvas.releasePointerCapture(event.pointerId);
+    if(drag?.text){this.editAnnotation(this.grid(drag.start),this.tester.annotationAt(drag.start)?.id);return;}
     if(drag?.marquee) {this.completeMarquee(drag,this.pos(event).world);return;}
+    if(drag&&!drag.moved&&!drag.extend&&drag.groupIds.length>1&&drag.hit)this.model.selectObjects([drag.hit.id]);
     if (!drag||!drag.moved) return;
     if(drag.groupIds.length>1){this.commit();return;}
     const {world}=this.pos(event);

@@ -82,7 +82,7 @@ export class EditorApp {
   }
   private updated(): void {
     this.renderer.invalidate();
-    const key=this.model.selection?.kind+':'+this.model.selection?.id+':'+this.model.selection?.index+':'+this.model.selection?.ids?.join(',');
+    const key=this.model.selection?.kind+':'+this.model.selection?.id+':'+this.model.selection?.index+':'+this.model.selection?.ids?.join(',')+':'+this.model.canGroup()+':'+this.model.canUngroup();
     if (key!==this.inspectorSelection){this.inspector.render();this.inspectorSelection=key;}
     const name=byId<HTMLElement>('document-name');
     name.textContent=this.model.project.name;

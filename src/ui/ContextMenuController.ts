@@ -52,7 +52,7 @@ export class ContextMenuController {
   private showAt(clientX: number, clientY: number,preserve=false): void {
     const rect = this.canvas.getBoundingClientRect();
     this.point = this.renderer.toWorld(clientX - rect.left, clientY - rect.top);
-    const hit = this.tester.at(this.point, 12 / this.renderer.zoom);
+    const hit = this.tester.annotationAt(this.point)??this.tester.at(this.point, 12 / this.renderer.zoom);
     const multiple=this.model.selectedIds().length>1;
     const keep=multiple&&(preserve||!hit||this.model.isSelected(hit.id));
     if(!keep)this.selectHit(hit);
